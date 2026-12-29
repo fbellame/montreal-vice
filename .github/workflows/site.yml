@@ -19,12 +19,38 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run check
       - run: npm test
       - run: npm run build
       - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+  images:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Les packs touchés par la PR ; sans eux, on vérifie que le jeu démarre.
+      - run: |
+          ids=$(git diff --name-only --diff-filter=d HEAD^1 HEAD | grep -oE '^packs/[a-z0-9-]+/' | cut -d/ -f2 | sort -u | grep -vx base | head -4 || true)
+          npm run image -- $ids
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: images
+          path: .cache/images/*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
   publier:
     needs: verifier
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

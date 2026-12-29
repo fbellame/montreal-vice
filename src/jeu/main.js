@@ -7,7 +7,7 @@ import '@fontsource/racing-sans-one'
 import '@fontsource/yellowtail'
 import './style.css'
 import {Game,missions,paints,treasures,short,dist} from './game.js'
-import {streetNames,crossings,nearestRoad,quartiers,tend,work,ready} from './city.js'
+import {streetNames,crossings,nearestRoad,nodes,quartiers,tend,work,ready} from './city.js'
 import {start,corners} from './missions.js'
 import {packs,prive,refused,turn,onFail} from './packs.js'
 import {wake,sound,toggle,fx} from '../audio.js'
@@ -210,5 +210,5 @@ function frame(now){
   requestAnimationFrame(frame)
 }
 el('loading').hidden=true;el('title').hidden=false
-if(import.meta.env.DEV||location.hash==='#test')Object.assign(window,{game,draw,play,dist,nearestRoad,quartiers,route})
+if(import.meta.env.DEV||location.hash==='#test')Object.assign(window,{game,draw,play,dist,nearestRoad,quartiers,route,packs,refused,nodes})
 requestAnimationFrame(frame)

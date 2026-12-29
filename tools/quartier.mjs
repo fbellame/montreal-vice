@@ -12,7 +12,7 @@ const [id,...asked]=process.argv.slice(2),root=new URL('../quartiers/',import.me
 const stop=why=>{console.error(why);process.exit(1)}
 if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id||''))stop('Usage : npm run quartier -- mile-end "Mile End"')
 const dir=new URL(id+'/',root),json=(url,none)=>existsSync(url)?JSON.parse(readFileSync(url)):none
-const pack=json(new URL('pack.json',dir),null)??{id,nom:asked[0],secteurs:asked,auteurs:[],licence:'MIT-0',version:'0.1.0'}
+const pack=json(new URL('pack.json',dir),null)??{id,nom:asked[0],secteurs:asked,auteurs:[{github:'TON-PSEUDO',modele:'MODELE'}],licence:'MIT-0',version:'0.1.0'}
 if(asked.length)pack.secteurs=asked
 const all=division(),mine=pack.secteurs.map(n=>all.find(s=>s.nom===n)??stop('Secteur inconnu : '+n+'\nChoix : '+all.map(s=>s.nom).join(', ')))
 if(!mine.length)stop('Nomme au moins un secteur. Choix : '+all.map(s=>s.nom).join(', '))

@@ -1,0 +1,15 @@
+[
+  {
+    "id": "carte-postale",
+    "nom": "Carte postale",
+    "contact": "Noémie",
+    "lieu": ["Rue Rachel Est", "Rue Boyer"],
+    "paie": 350,
+    "intro": "Je fais des cartes postales du quartier, mais j’ai le pied dans le plâtre. Prends-moi deux photos, et reste bien immobile.",
+    "etapes": [
+      { "type": "mon-pack/photo", "lieu": ["Rue Boyer", "Avenue du Mont-Royal Est"], "texte": "Photographie Mont-Royal" },
+      { "type": "mon-pack/photo", "lieu": ["Rue Boyer", "Avenue Laurier Est"], "texte": "Photographie Laurier" }
+    ],
+    "fin": "La lumière est parfaite. On dirait presque qu’il n’y a pas de cônes."
+  }
+]

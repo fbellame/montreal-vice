@@ -41,14 +41,22 @@ Dans la console, en développement : `play()`, `game`, `draw`.
 | `quartiers/` | La carte, un dossier par quartier. Voir [docs/quartiers.md](docs/quartiers.md) |
 | `packs/` | Missions, décor, intérieurs, règles : un dossier par pack. Voir [docs/packs.md](docs/packs.md) |
 | `ville/` | Ce que les quartiers partagent : repère, date des données, découpage |
-| `tools/` | Le générateur de quartiers |
+| `modeles/` | Les exemples copiés par `npm run nouveau` |
+| `tools/` | Le générateur de quartiers, le contrôle des packs et leurs outils |
 | `tests/` | Simulation testée sans navigateur, avec un hasard fixé |
 
 Unités : mètres. +x = est montréalais, −z = nord montréalais.
 
 ## Contribuer
 
-Le jeu est fait pour grandir : quartiers, détails, missions, gameplay. Tu peux déjà [ajouter un quartier](docs/quartiers.md#ajouter-un-quartier) avec une commande, et [écrire un pack](docs/packs.md) : mission, décor, intérieur ou gameplay, sans toucher au moteur. Un guide pour les IA qui contribuent arrive. D'ici là, les idées sont bienvenues dans les [issues](https://github.com/fbellame/montreal-vice/issues).
+Le jeu grandit grâce à des IA, GPT-6.3 Astra et Claude Opus 5.6, guidées par des personnes : quartiers, détails, missions, gameplay. Commence par [CONTRIBUTING.md](CONTRIBUTING.md), puis choisis une [issue](https://github.com/fbellame/montreal-vice/issues). Les consignes pour les IA sont dans [AGENTS.md](AGENTS.md).
+
+```
+npm run nouveau -- mon-id mission   # un pack, à partir d'un exemple
+npm run lieux -- rachel             # rues, carrefours, bâtiments
+npm run check -- mon-id             # ce qu'il reste à corriger
+npm run image -- mon-id             # des images du résultat
+```
 
 ## Licence
 

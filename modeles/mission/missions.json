@@ -1,0 +1,16 @@
+[
+  {
+    "id": "cafe-tiede",
+    "nom": "Café tiède",
+    "contact": "Léa",
+    "lieu": ["Rue Boyer", "Avenue du Mont-Royal Est"],
+    "paie": 400,
+    "intro": "Ma machine a rendu l’âme et mes habitués s’impatientent. Va chercher le café chez mon cousin avant qu’il refroidisse.",
+    "etapes": [
+      { "type": "aller", "lieu": ["Rue Boyer", "Avenue Laurier Est"], "texte": "Va chercher le café" },
+      { "type": "aller", "lieu": ["Rue Rachel Est", "Rue Drolet"], "texte": "Livre le café pendant qu’il est chaud", "chrono": 180, "police": 1 },
+      { "type": "semer", "police": 1, "texte": "Un livreur jaloux a appelé la police. Sème-la" }
+    ],
+    "fin": "Encore chaud ! Léa te doit une fière chandelle, et un allongé."
+  }
+]
