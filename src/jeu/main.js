@@ -8,7 +8,8 @@ import '@fontsource/yellowtail'
 import './style.css'
 import {Game,missions,paints,treasures,short,dist} from './game.js'
 import {streetNames,crossings,nearestRoad,quartiers,tend,work,ready} from './city.js'
-import {start} from './missions.js'
+import {start,corners} from './missions.js'
+import {packs,prive,refused,turn,onFail} from './packs.js'
 import {wake,sound,toggle,fx} from '../audio.js'
 import {el,update,radar,atlas,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
 import {view} from './view.js'
@@ -30,7 +31,9 @@ const game=new Game((text,kind)=>{
 })
 // ——— Progress stays in this browser
 if(saved&&num(saved.cash)&&Array.isArray(saved.done)&&num(saved.home?.x+1e5)&&num(saved.home?.z+1e5)){
-  game.cash=Math.round(saved.cash);game.jobs.done=missions.map(m=>m.id).filter(id=>saved.done.includes(id))
+  game.cash=Math.round(saved.cash);// Missions of an absent pack stay done; the first saves had no pack names.
+  game.jobs.done=[...new Set(saved.done.filter(id=>typeof id==='string').map(id=>id.includes('/')?id:'base/'+id))]
+  if(saved.memory&&typeof saved.memory==='object')game.memory=saved.memory
   game.home={x:saved.home.x,z:saved.home.z,name:String(saved.home.name||'Planque'),set:!!saved.home.set}
   game.found=new Set((Array.isArray(saved.found)?saved.found:[]).filter(i=>treasures.some(t=>t.id===i)))
   Object.assign(game.owned,{kit:!!saved.owned?.kit,tank:!!saved.owned?.tank})
@@ -41,7 +44,7 @@ if(saved&&num(saved.cash)&&Array.isArray(saved.done)&&num(saved.home?.x+1e5)&&nu
 let written=''
 function save(){
   if(open==='title')return
-  const {cash,home,owned,paint,season,sky,radio,ammo,hour,density}=game,data=JSON.stringify({density,cash,home,owned,paint,season,sky,radio,ammo,hour:Math.round(hour*100)/100,done:game.jobs.done,found:[...game.found]})
+  const {cash,home,owned,paint,season,sky,radio,ammo,hour,density}=game,data=JSON.stringify({density,cash,home,owned,paint,season,sky,radio,ammo,hour:Math.round(hour*100)/100,done:game.jobs.done,memory:game.memory,found:[...game.found]})
   if(data!==written)try{localStorage.setItem(KEY,data);written=data}catch{}
 }
 setInterval(save,2500);addEventListener('pagehide',save)
@@ -51,16 +54,18 @@ const draw=view(game),canvas=document.querySelector('body>canvas')
 // ——— Title screen
 const option=(v,t=v)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}
 const usable=streetNames.filter(n=>crossings(n).length)
-el('rue').append(...usable.map(n=>option(n)));el('rue').value='Avenue du Mont-Royal Est'
+el('rue').append(...usable.map(n=>option(n)));el('rue').value=corners[0]
 let places=[]
-const fillCorners=()=>{places=crossings(el('rue').value);el('coin').replaceChildren(...places.map(([n],i)=>option(i,n)));const i=places.findIndex(([n])=>n==='Rue Rivard');if(i>=0)el('coin').value=i}
+const fillCorners=()=>{places=crossings(el('rue').value);el('coin').replaceChildren(...places.map(([n],i)=>option(i,n)));const i=places.findIndex(([n])=>n===corners[1]);if(i>=0)el('coin').value=i}
 el('rue').onchange=fillCorners;fillCorners()
 el('resume').textContent=(saved?'Continuer · ':'Jouer · ')+game.home.name
 function play(){wake();open=null;el('title').hidden=true;el('hud').hidden=false;draw.warm();last=performance.now();document.activeElement?.blur();if(location.hash!=='#nue')game.message('Bienvenue à Montréal')}
 el('resume').onclick=play
-el('default').hidden=!saved
+el('default').hidden=!saved;el('default').textContent='Repartir de '+start.name;el('from').textContent=start.name;el('prive').hidden=!prive
 el('default').onclick=()=>{game.setHome(start,start.name);game.begin(start);play()}
 el('corner').onsubmit=e=>{e.preventDefault();const [other,n]=places[el('coin').value];game.setHome(n,short(el('rue').value)+' / '+short(other));game.begin(n);play()}
+
+onFail(p=>game.message('Pack « '+p.nom+' » désactivé : il est en panne','warn'))
 
 // ——— Menu
 const button=(label,run,cls='')=>{const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=()=>{run();panel();atlas(game)};return b}
@@ -73,7 +78,7 @@ function panel(){
   if(tab==='jobs'){
     if(j.active)box.append(row(j.active.name,j.text,button('Abandonner',()=>j.finish(false,'Tu as laissé tomber.'))))
     if(game.destination&&!j.active)box.append(row('Itinéraire',game.destination.name||'Ruelle',button('Effacer',()=>game.setDestination(null)),button('En faire ma planque',()=>{game.setHome(game.destination);game.setDestination(null);game.message('Nouvelle planque : '+game.home.name,'win')})))
-    missions.forEach((m,i)=>{const free=i<=j.unlocked;box.append(row((j.done.includes(m.id)?'✓ ':'')+(free?m.name:'Mission '+(i+1)),free?m.contact+' · '+m.place.name:'Termine la mission précédente',...(free&&!j.active?[button('Y aller',guide(m.place))]:[])))})
+    j.all.forEach((m,i)=>{const free=j.open(m);box.append(row((j.done.includes(m.id)?'✓ ':'')+(free?m.name:'Mission '+(i+1)),free?m.contact+' · '+m.place.name:'Termine d’abord : '+m.needs.filter(id=>!j.done.includes(id)).map(id=>{const o=missions.find(o=>o.id===id);return o?j.open(o)?o.name:'la mission précédente':'une mission d’un pack absent'}).join(', '),...(free&&!j.active?[button('Y aller',guide(m.place))]:[])))})
     box.append(row('Taxi','Prends des clients avec T, dans n’importe quel char.',...(j.active?[]:[button(j.taxi?'Arrêter':'Commencer',()=>{const was=j.taxi;j.toggleTaxi();if(!was&&j.taxi)toggleMenu()})])))
     box.append(row('Planque',game.home.name,button('Y aller',guide(game.home))),row('Bagels dorés',game.found.size+' sur '+treasures.length+' trouvés dans les ruelles : dix par quartier. Ils apparaissent sur le radar de près.'))
   }else if(tab==='garage'){
@@ -99,6 +104,11 @@ function panel(){
     slide('Piétons','peds',3,v=>v?percent(v)+' · '+game.population.peds+' personnes':'Aucun')
     set('Saison','season',['Été','Automne','Hiver']);set('Lumière','sky',['Cycle','Jour','Fin du jour','Nuit']);set('Radio','radio',stations)
     box.append(row('Son',mute?'Coupé':'Activé',button(mute?'Activer':'Couper',()=>mute=toggle())))
+    // Packs: what is in the game, and what was left out.
+    const flip=(id,on)=>button(on?'Activer':'Couper',()=>{save();turn(id,on);location.reload()})
+    const title=document.createElement('strong');title.textContent='Packs';title.className='packs';box.append(title)
+    for(const p of packs)if(!p.failed)box.append(row(p.nom,[p.prive?'Privé':'',[p.manifest.auteurs].flat().filter(Boolean).map(a=>a.github||a.nom||a).join(', ')].filter(Boolean).join(' · '),flip(p.id,false)))
+    for(const r of refused)box.append(row(r.nom,r.why==='coupé'?'Coupé':'Ne marche pas : '+r.why,...(r.id.includes('/')?[]:[flip(r.id,r.why==='coupé')])))
     const s=document.createElement('small');s.textContent='Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics et limites des quartiers (CC BY 4.0). Contacts et missions fictifs.';box.append(s)
   }else{
     const d=document.createElement('dl');for(const [k,v] of [['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Radio'],['V','Son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}

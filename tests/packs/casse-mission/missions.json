@@ -1,0 +1,6 @@
+[
+  {"id":"nulle-part","nom":"Nulle part","contact":"X","lieu":["Rue Imaginaire","Rue Fabre"],"paie":1,"intro":"…","etapes":[{"type":"semer","police":1,"texte":"…"}],"fin":"…"},
+  {"id":"vide","nom":"Vide","contact":"X","lieu":["Avenue du Mont-Royal Est","Rue Fabre"],"paie":1,"intro":"…","etapes":[{"type":"aller","texte":"sans lieu"}],"fin":"…"},
+  {"id":"bonne","nom":"Bonne","contact":"X","lieu":["Avenue du Mont-Royal Est","Rue Fabre"],"paie":1,"intro":"…","etapes":[{"type":"semer","police":1,"texte":"…"}],"fin":"…"},
+  {"id":"inconnue","nom":"Inconnue","contact":"X","lieu":["Avenue du Mont-Royal Est","Rue Fabre"],"paie":1,"intro":"…","etapes":[{"type":"danser","texte":"…"}],"fin":"…"}
+]

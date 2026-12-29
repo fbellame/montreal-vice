@@ -21,6 +21,7 @@ export function points(g,close=true){
   if(!g.jobs.active)for(const m of g.jobs.available)list.push({...m.place,color:g.jobs.done.includes(m.id)?'#8f867b':'#ff6a45',label:m.contact[0],edge:m===g.jobs.contact,name:m.contact+' · '+m.name})
   list.push({x:g.home.x,z:g.home.z,color:'#4fe0b0',label:'P',name:'Planque'})
   for(const s of gas)list.push({x:s.x,z:s.z,color:'#f2b632',label:'E',name:'Essence '+s.name+' · '+s.street})
+  for(const o of g.pins)if(!o.pack.failed)list.push({x:o.x,z:o.z,color:o.color,label:o.label,name:o.name})
   // From afar one mark per station; close up, every door.
   if(close)for(const e of entrances)list.push({x:e.x,z:e.z,color:'#4d9ae8',label:'M',name:'Métro '+e.st.name+' · '+e.name})
   else for(const m of metro)list.push({x:m.x,z:m.z,color:'#4d9ae8',label:'M',name:'Métro '+m.name})
@@ -136,12 +137,13 @@ const controls={
   car:[['↑ ↓ ← →','Conduire'],['Maj','Turbo'],['Espace','Déraper'],['F','Bagel'],['E','Descendre'],['T','Taxi'],['M','Carte']],
   bike:[['↑ ↓ ← →','Pédaler'],['Maj','Sprint'],['F','Bagel'],['E','Descendre'],['M','Carte']],
   metro:[['↑ ↓ ← →','Marcher, monter à bord'],['Maj','Courir'],['C','S’accroupir'],['E','Sortir, près d’une porte'],['M','Carte']],
+  place:[['↑ ↓ ← →','Marcher'],['Maj','Presser le pas'],['C','S’accroupir'],['E','Sortir, près d’une porte'],['M','Carte']],
   foot:[['↑ ↓ ← →','Marcher'],['Maj','Courir'],['Espace','Sauter'],['F','Frapper / bagel'],['E','Interagir'],['R','Mon char'],['M','Carte']]
 }
 let mode='',chat=null
 export function update(g){
-  const p=g.player,j=g.jobs,now=g.car?g.riding?'bike':'car':g.metro?'metro':'foot'
-  if(now!==mode){mode=now;el('hud').dataset.mode=now==='metro'?'foot':now;el('help').innerHTML=controls[now].map(([k,l])=>'<span><kbd>'+k+'</kbd>'+l+'</span>').join('')}
+  const p=g.player,j=g.jobs,now=g.car?g.riding?'bike':'car':g.metro?'metro':g.place?'place':'foot'
+  if(now!==mode){mode=now;el('hud').dataset.mode=now==='metro'||now==='place'?'foot':now;el('help').innerHTML=controls[now].map(([k,l])=>'<span><kbd>'+k+'</kbd>'+l+'</span>').join('')}
   text('cash',g.cash.toLocaleString('fr-CA')+' $');text('street',g.street)
   const h=Math.floor(g.sky===1?11:g.sky===2?18.9:g.sky===3?23:g.hour),m=g.sky?0:Math.floor(g.hour%1*60);text('time',h+' h '+String(m).padStart(2,'0'))
   if(el('stars').dataset.n!==String(g.heat)){el('stars').dataset.n=g.heat;el('stars').innerHTML=Array.from({length:5},(_,i)=>'<i'+(i<g.heat?' class="on"':'')+'>★</i>').join('')}

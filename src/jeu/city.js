@@ -1,6 +1,7 @@
 // Ground plan of the real borough, shared by the simulation and the renderer.
 // Units are metres. +x is Montréal east, −z Montréal north. Heading 0 faces north.
 import {ville,sources} from '#quartiers'
+import {retouches} from './packs.js'
 
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -124,17 +125,20 @@ const lots=new Grid(40)
 export const indoors=(x,z)=>lots.at(x,z).some(b=>within(b.p,x,z))
 // Corrections by hand, in retouches.json: see docs/quartiers.md.
 function building(q,id,[kind,floors,front,setback,list]){
-  const fix=q.retouches[id>0?'way/'+id:'relation/'+-id]
+  const key=id>0?'way/'+id:'relation/'+-id,over=retouches[key],own=q.retouches[key],fix=over?{...own,...over}:own
   if(fix?.retirer)return null
   let p=unpack(list),look=0
   if(fix){
     kind=fix.type??kind;floors=fix.etages??floors;front=fix.facade??front
     if(fix.coins)p=fix.coins.map(i=>p[i])
+    if(fix.contour)p=fix.contour.map(([x,z])=>({x,z}))
+    // Packs name their own façades, pack/name; view.js draws them.
+    if(fix.modele?.includes('/'))looks[fix.modele]??=100+Object.keys(looks).length
     if(fix.modele){look=looks[fix.modele];if(!look)throw Error(q.id+', retouches.json : modèle inconnu « '+fix.modele+' »')}
   }
   let x=0,z=0
   for(const o of p){x+=o.x;z+=o.z}
-  return {q,id,look,kind,floors,front,setback:setback/10,p,x:x/p.length,z:z/p.length,signs:[],color:fix?.couleur,height:heights[look]||(kind===4?2.9:kind===2?12:floors*storey+.7)}
+  return {q,id,look,kind,floors,front,setback:setback/10,p,x:x/p.length,z:z/p.length,signs:[],color:fix?.couleur,trim:fix?.bordure,bare:fix?.escalier===false,height:fix?.hauteur||heights[look]||(kind===4?2.9:kind===2?12:floors*storey+.7)}
 }
 function raise(b){
   const [x0,z0,x1,z1]=box(b.p);buildings.push(b);b.q.buildings.push(b);lots.add(b,x0,z0,x1,z1)

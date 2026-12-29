@@ -2,10 +2,13 @@
 // general facade rules. wall() dresses an edge: a list of
 // [from, to, facade kind, variant, colour]. Kinds are read by buildings.js.
 import * as T from 'three'
-import {looks} from './city.js'
+import {looks,indoors} from './city.js'
+import {extra} from './packs-view.js'
 import {env} from './materials.js'
 
-export const BLOCK=5,GLASS=6,SCHOOL=7,LOFT=8,PANEL=9,MARKET=10,DRUM=13
+export const BLOCK=5,GLASS=6,SCHOOL=7,LOFT=8,PANEL=9,MARKET=10,ZINC=12,DRUM=13
+// Does this side touch a neighbour?
+export const party=(n,u,v)=>indoors((u.x+v.x)/2+n[0]*.6,(u.z+v.z)/2+n[2]*.6)
 const loft=color=>({trim:0x5a7384,wall:(n,u,v,L)=>[[0,L,LOFT,0,color]]})
 export const heroes={
   [looks.school]:{trim:0xd8d6cf,wall:(n,u,v,L)=>{
@@ -22,6 +25,7 @@ export const heroes={
     return [[0,L,MARKET,3,0xb39a74]]
   }},
   [looks.gaspe]:loft(0xb79c78),[looks.viateur]:loft(0xa9a59c),[looks.casgrain]:loft(0xb9b2a4),[looks.north]:loft(0x9f9a92),
+  ...extra.heroes
 }
 export const facades=`
     float n=max(1.,vInfo.w),fh=H/n,fl=floor(y/fh),ly=y-fl*fh,on=step(hash(vec2(floor(u/2.6)+seed+vWorld.x*0.,fl+L)),.42);
@@ -83,7 +87,9 @@ export const facades=`
         c=mix(c,mix(shelf,vec3(.7,.7,.68),m),w);lamp+=w*(1.-m)*night*vec3(.95,.92,.8)*.7;}
       if(variant==2)c=mix(c,vec3(.66,.67,.67)*(.88+.12*step(.5,fract(y/.16))*fine)*(1.-.35*step(.49,abs(fract(u/3.17)-.5))),step(3.6,y));
       c=mix(c,vTrim,step(H-.55,y));
-    }else{ // round workshop wing: concrete rings, corrugated panels, dark slots
+    }else if(kind==12){ // standing-seam metal
+      c*=.93+.08*vnoise(vec2(u*.7,y*.5));c=mix(c,c*.66,step(.9,fract(u/.42))*(1.-smoothstep(.06,.2,px)));
+    }${extra.glsl}else{ // round workshop wing: concrete rings, corrugated panels, dark slots
       float t=y/H;vec3 tole=vec3(.74,.75,.74)*(.8+.2*step(.5,fract(along/.22))*fine);
       c*=.9+.14*vnoise(vec2(along*.6,y));
       float band=max(step(.3,t)*step(t,.56),step(.68,t)*step(t,.9));
@@ -115,6 +121,7 @@ export function heroDetails(scene,Boxes,buildings){
     const side=(nx,nz)=>edges.filter(e=>e.nx*nx+e.nz*nz>.9).sort((a,c)=>c.L-a.L)
     const [E]=side(1,0),[W]=side(-1,0),[N]=side(0,-1),H=b.height
     const X=b.p.map(q=>q.x),Z=b.p.map(q=>q.z),x0=Math.min(...X),x1=Math.max(...X),z0=Math.min(...Z),z1=Math.max(...Z)
+    if(hero.details){hero.details({b,edges,H,boxes:B,party});continue}
     // Coping all around, so the parapet has an edge against the sky.
     for(const e of edges)if(e.L>1)e.box(e.L/2,H+.5,-.12,e.L+.1,.14,.5,0x4c4e50)
     if(b.look===looks.school){

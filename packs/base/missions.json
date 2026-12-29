@@ -1,0 +1,129 @@
+[
+  {
+    "id": "bagels",
+    "nom": "Livraison tiède",
+    "contact": "Ginette",
+    "lieu": ["Avenue du Mont-Royal Est", "Rue Rivard"],
+    "paie": 600,
+    "intro": "Mon livreur est coincé derrière un camion de déménagement. Va chercher la fournée dans le Mile End et livre-la avant qu’elle refroidisse. Un bagel froid, c’est un beigne triste.",
+    "etapes": [
+      {"type": "aller", "lieu": ["Rue Saint-Viateur Ouest", "Rue Waverly"], "texte": "Va chercher la fournée dans le Mile End"},
+      {"type": "aller", "lieu": ["Avenue Fairmount Ouest", "Rue Clark"], "texte": "Livraison 1 sur 4 : Fairmount / Clark", "chrono": 280},
+      {"type": "aller", "lieu": ["Boulevard Saint-Laurent", "Avenue Laurier Ouest"], "texte": "Livraison 2 sur 4 : Saint-Laurent / Laurier"},
+      {"type": "aller", "lieu": ["Rue Saint-Denis", "Avenue Laurier Est"], "texte": "Livraison 3 sur 4 : Saint-Denis / Laurier"},
+      {"type": "aller", "lieu": ["Avenue du Mont-Royal Est", "Avenue Christophe-Colomb"], "texte": "Livraison 4 sur 4 : Mont-Royal / Christophe-Colomb", "bagels": 6}
+    ],
+    "fin": "Encore tièdes ! Garde le reste du sac : lancé avec F, un bagel de la veille assomme son homme."
+  },
+  {
+    "id": "cones",
+    "nom": "Cône-traband",
+    "contact": "Réjean",
+    "lieu": ["Rue Saint-Denis", "Avenue Duluth Est"],
+    "paie": 900,
+    "apres": ["bagels"],
+    "intro": "Trois chantiers, zéro ouvrier depuis 2019. Les cônes ont pris racine. Rentre dedans. Tous. La Ville croira à un coup de vent.",
+    "etapes": [
+      {
+        "type": "cones",
+        "lieux": [
+          ["Rue Rachel Est", "Rue Saint-Hubert"],
+          ["Rue Marie-Anne Est", "Rue Berri"],
+          ["Rue Rachel Est", "Rue Drolet"]
+        ],
+        "chrono": 204,
+        "texte": "Renverse tous les cônes des trois chantiers"
+      },
+      {"type": "semer", "police": 2, "texte": "Un voisin a filmé. Sème la police"}
+    ],
+    "fin": "On voit enfin la rue ! Ça va durer au moins une semaine."
+  },
+  {
+    "id": "depot",
+    "nom": "Le coup du dépanneur",
+    "contact": "Ti-Guy",
+    "lieu": ["Avenue du Mont-Royal Est", "Avenue De Lorimier"],
+    "paie": 1500,
+    "apres": ["cones"],
+    "intro": "Le proprio du dep m’a « emprunté » ma collection de cartes de hockey. Elle est derrière le comptoir. Tu entres, tu prends la mallette, tu ne touches pas aux chips.",
+    "etapes": [
+      {"type": "aller", "lieu": ["Avenue du Mont-Royal Est", "Rue Fabre"], "aPied": true, "texte": "Descends et prends la mallette à pied"},
+      {"type": "semer", "police": 3, "texte": "L’alarme ! Sème la police"},
+      {"type": "aller", "lieu": ["Rue Marie-Anne Est", "Rue Garnier"], "texte": "Livre la mallette à Ti-Guy"}
+    ],
+    "fin": "Ma recrue de 1971 ! Bon, il a mangé dessus. Mais quand même."
+  },
+  {
+    "id": "tail",
+    "nom": "Filature sur Saint-Denis",
+    "contact": "Maude",
+    "lieu": ["Rue Rachel Est", "Rue Rivard"],
+    "paie": 2000,
+    "apres": ["depot"],
+    "intro": "Un gars en Safari noire revend des vignettes de stationnement contrefaites. Rattrape-le et arrête son char : quatre bons coups de pare-chocs, ou des bagels.",
+    "etapes": [
+      {
+        "type": "poursuite",
+        "parcours": [
+          ["Rue Saint-Denis", "Rue Rachel Est"],
+          ["Rue Saint-Denis", "Boulevard Saint-Joseph Est"],
+          ["Boulevard Saint-Joseph Est", "Rue de Brébeuf"],
+          ["Rue De Brébeuf", "Avenue du Mont-Royal Est"],
+          ["Avenue du Mont-Royal Est", "Avenue Papineau"],
+          ["Avenue Papineau", "Rue Rachel Est"],
+          ["Rue Rachel Est", "Avenue du Parc-La Fontaine"],
+          ["Rue Rachel Est", "Rue Saint-Denis"]
+        ],
+        "coups": 4,
+        "couleur": "#17171c",
+        "perdu": "La Safari t’a semé.",
+        "texte": "Rattrape la Safari noire et percute-la"
+      },
+      {"type": "aller", "lieu": ["Boulevard Saint-Laurent", "Rue Marie-Anne Est"], "texte": "Rapporte les vignettes à Maude"}
+    ],
+    "fin": "Secteur 14, valide jusqu’en 2094. C’est presque de l’art."
+  },
+  {
+    "id": "race",
+    "nom": "Grand Prix des ruelles",
+    "contact": "Zoé",
+    "lieu": ["Boulevard Saint-Laurent", "Rue Prince-Arthur Ouest"],
+    "paie": 2600,
+    "apres": ["tail"],
+    "intro": "Pas de commanditaire, pas de bourse fédérale. Trois chars, huit portes, des rues étroites. Le premier rendu sur Saint-Denis gagne. Attention aux cordes à linge.",
+    "etapes": [
+      {
+        "type": "course",
+        "parcours": [
+          ["Rue Saint-Dominique", "Rue Roy Est"],
+          ["Avenue Coloniale", "Avenue Duluth Est"],
+          ["Rue Rachel Est", "Rue De Bullion"],
+          ["Avenue de l'Hôtel-de-Ville", "Rue Marie-Anne Est"],
+          ["Rue Drolet", "Avenue du Mont-Royal Est"],
+          ["Rue Drolet", "Rue Rachel Est"],
+          ["Avenue Duluth Est", "Rue Drolet"],
+          ["Rue Saint-Denis", "Rue Roy Est"]
+        ],
+        "texte": "Passe les portes et finis premier"
+      }
+    ],
+    "fin": "Mon beau-frère pleure dans son char. Belle course."
+  },
+  {
+    "id": "boss",
+    "nom": "Minuit sur la Main",
+    "contact": "Ginette",
+    "lieu": ["Boulevard Saint-Laurent", "Avenue Duluth Est"],
+    "paie": 5000,
+    "apres": ["race"],
+    "intro": "La Ville veut remplacer tous les fours à bois du quartier par des micro-ondes. Les trois dossiers sont dans des bureaux sur la Main. Ramasse-les et apporte tout au monument, au pied du mont Royal.",
+    "etapes": [
+      {"type": "aller", "lieu": ["Boulevard Saint-Laurent", "Avenue des Pins Est"], "texte": "Ramasse le dossier 1 sur 3", "police": 2},
+      {"type": "aller", "lieu": ["Boulevard Saint-Laurent", "Avenue du Mont-Royal Ouest"], "texte": "Ramasse le dossier 2 sur 3", "police": 1},
+      {"type": "aller", "lieu": ["Avenue du Parc", "Avenue du Mont-Royal Ouest"], "texte": "Ramasse le dossier 3 sur 3", "police": 1},
+      {"type": "semer", "police": 4, "texte": "Tout le poste de quartier est dehors. Disparais"},
+      {"type": "aller", "lieu": {"x": -996.1, "z": 434.8, "nom": "Monument à George-Étienne Cartier"}, "texte": "Rejoins le monument au pied de la montagne"}
+    ],
+    "fin": "Le bagel est sauvé. Le Plateau t’appartient. Enfin, jusqu’au 1er juillet."
+  }
+]

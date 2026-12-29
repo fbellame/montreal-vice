@@ -7,6 +7,7 @@ import {roadLevel,passOf,passes} from './levels.js'
 import {trim,markings} from './cycling.js'
 import {surface} from './materials.js'
 import {stations} from './gas.js'
+import {paint} from './api-view.js'
 
 const LOT=0,GRASS=1,CONCRETE=2,ASPHALT=3,PAINT=4,WATER=5,PLAZA=6,COURT=7,HOLE=8
 export const BALLAST=9,WALL=10,STEEL=11
@@ -75,6 +76,7 @@ export function land(scene){
   }
   scene.add(mesh(-5.5))
 }
+const SOILS={grass:[GRASS,0x6f9a4d],wood:[GRASS,0x4c6a35],dirt:[COURT,0x8d8272],asphalt:[ASPHALT,0x55555a],concrete:[CONCRETE,0xb9b4aa],brick:[PLAZA,0xa98a72],water:[WATER,0x3f8f9b],paint:[PAINT,0xdedbd2]}
 export function* ground(q,scene){
   let {pen,quad,disc,ribbon,fill,mesh}=coat()
   const next=order=>{scene.add(mesh(order));({pen,quad,disc,ribbon,fill,mesh}=coat())}
@@ -83,6 +85,7 @@ export function* ground(q,scene){
   // Paved aprons where workshops and car parks open.
   pen(ASPHALT,0x55555a);for(const b of q.buildings)if([looks.school,looks.garage,looks.market,looks.audi].includes(b.look))ribbon([...b.p,b.p[0]],b.look===looks.school||b.look===looks.audi?20:9)
   for(const s of stations)if(s.q===q)for(const p of s.aprons)fill(p)
+  paint(q,'ground',SOILS,{pen,fill,ribbon})
   pen(PLAZA,0xc4b8a2);for(const p of paths)if(p.q===q)ribbon(p,2.1)
   next(-8);yield
   pen(ASPHALT,0x5d5a58);for(const r of roads)if(r.q===q&&r.cls===5)ribbon(r.p,r.width)
@@ -95,6 +98,7 @@ export function* ground(q,scene){
   pen(PAINT,0xd8d4ca);for(const r of streets)for(const p of level.get(r))ribbon(p,r.width+.34)
   next(-6.5);yield
   pen(ASPHALT,0x4b4b50);for(const r of streets)for(const p of level.get(r))ribbon(p,r.width)
+  paint(q,'overlay',SOILS,{pen,fill,ribbon})
   next(-6);yield
   // Paint
   const stripe=(r,s,e,off,w,dir=1)=>{

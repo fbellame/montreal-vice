@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {generator,storey} from './city.js'
 import {surface} from './materials.js'
-import {heroes,facades} from './heroes.js'
+import {heroes,facades,party,ZINC} from './heroes.js'
 
 const bricks=[0x9a4a36,0x8b3f30,0xa85a40,0x7d3a30,0xb26a4a,0x94503c,0x8a8a86,0xa19c92,0x77787a,0xc0a884,0xb8a48c,0x6d4436]
 const painted=[0xd9cdb8,0x5c7f86,0x93a58c,0xc98a5a,0xe0d6c4]
@@ -14,7 +14,7 @@ export const chunkKey=(x,z)=>Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK)
 export function styleOf(b){
   const r=generator(b.id*2654435+911);r();r()
   const n=r(),c=b.kind===2?0x8e8a82:b.kind===3?[0x9a8c7c,0x8d8f92,0xa5583f,0xb9b3a6][Math.floor(r()*4)]:b.kind===4?[0x8f8a80,0x7a6a58,0xa9a297][Math.floor(r()*3)]:n<.86?bricks[Math.floor(r()*bricks.length)]:painted[Math.floor(r()*painted.length)]
-  return {color:b.color??c,trim:trims[Math.floor(r()*trims.length)],seed:Math.floor(r()*255),r}
+  return {color:b.color??c,trim:b.trim??trims[Math.floor(r()*trims.length)],seed:Math.floor(r()*255),r}
 }
 const wallMaterial=surface({
   options:{vertexColors:true},
@@ -99,8 +99,38 @@ export function buildChunk(list){
   let c,t
   const vert=(x,y,z,n,w,i)=>{pos.push(x,y,z);nor.push(n[0]*127,n[1]*127,n[2]*127);col.push(...c);trim.push(...t);wall.push(...w);info.push(...i);return pos.length/3-1}
   const face=(a,b,d,e)=>idx.push(a,b,d,a,d,e)
+  // A mansard: each free side leans in, party walls stay flush with the neighbour.
+  const slope=(b,M)=>{
+    const n=b.p.length,H=b.height,E=b.p.map((u,i)=>{const v=b.p[(i+1)%n],L=Math.hypot(v.x-u.x,v.z-u.z)||1,m=[(v.z-u.z)/L,0,-(v.x-u.x)/L];return {u,v,L,m,d:party(m,u,v)?0:M.inset}})
+    const inner=b.p.map((q,i)=>{
+      const a=E[(i+n-1)%n],e=E[i],det=a.m[0]*e.m[2]-a.m[2]*e.m[0]
+      if(Math.abs(det)<.3){const d=Math.min(a.d,e.d);return {x:q.x-e.m[0]*d,z:q.z-e.m[2]*d}}
+      return {x:q.x-(a.d*e.m[2]-e.d*a.m[2])/det,z:q.z-(a.m[0]*e.d-e.m[0]*a.d)/det}
+    })
+    C.set(M.color);c=[C.r*255,C.g*255,C.b*255];t=c
+    const k=[ZINC,0,0,1],put=(P,m,L,h)=>face(vert(...P[1],m,[L,0,L,h],k),vert(...P[0],m,[0,0,L,h],k),vert(...P[3],m,[0,h,L,h],k),vert(...P[2],m,[L,h,L,h],k))
+    E.forEach((e,i)=>{
+      if(e.L<.05)return
+      const a=inner[i],z=inner[(i+1)%n],lean=e.d?[e.m[0]*.95,.3,e.m[2]*.95]:e.m
+      put([[e.u.x,H,e.u.z],[e.v.x,H,e.v.z],[z.x,H+M.h,z.z],[a.x,H+M.h,a.z]],lean,e.L,M.h)
+      if(!e.d||e.L<5||M.pavilion==null)return
+      // Taller pavilions crown the bays of one variant.
+      const tx=(e.v.x-e.u.x)/e.L,tz=(e.v.z-e.u.z)/e.L,at=(s,o,y)=>[e.u.x+tx*s+e.m[0]*o,H+y,e.u.z+tz*s+e.m[2]*o]
+      for(const [f,g,,variant] of heroes[b.look].wall(e.m,e.u,e.v,e.L)){
+        if(variant!==M.pavilion)continue
+        const s0=Math.max(.05,(f+g)/2-1.95),s1=Math.min(e.L-.05,(f+g)/2+1.95),h=M.h+.95,o=.22,i0=-.75
+        put([at(s0,o,.1),at(s1,o,.1),at(s1-.15,i0,h),at(s0+.15,i0,h)],lean,s1-s0,h)
+        put([at(s0,-2.6,.1),at(s0,o,.1),at(s0+.15,i0,h),at(s0+.15,-2.6,h)],[-tx,0,-tz],2,h)
+        put([at(s1,o,.1),at(s1,-2.6,.1),at(s1-.15,-2.6,h),at(s1-.15,i0,h)],[tx,0,tz],2,h)
+        put([at(s0+.15,i0,h),at(s1-.15,i0,h),at(s1-.15,-2.6,h),at(s0+.15,-2.6,h)],[0,1,0],s1-s0,1)
+        put([at(s1,-2.6,.1),at(s0,-2.6,.1),at(s0+.15,-2.6,h),at(s1-.15,-2.6,h)],e.m.map(q=>-q),s1-s0,h)
+      }
+    })
+    return inner
+  }
   for(const b of list){
-    const s=styleOf(b),H=b.height,top=H+(b.kind===4?0:.45)
+    const M=heroes[b.look]?.mansard
+    const s=styleOf(b),H=b.height,top=H+(b.kind===4||M?0:.45)
     C.set(s.color);D.set(s.trim);const body=[C.r*255,C.g*255,C.b*255],accent=[D.r*255,D.g*255,D.b*255]
     c=body;t=accent
     b.p.forEach((u,i)=>{
@@ -139,7 +169,7 @@ export function buildChunk(list){
       c=body
     })
     // Roof
-    const crown=b.p,Y=H
+    const crown=M?slope(b,M):b.p,Y=H+(M?M.h:0)
     C.set(b.kind===4?0x5b5650:s.seed%4?0x6c675f:0x8a8780);c=[C.r*255,C.g*255,C.b*255]
     const at=crown.map(q=>vert(q.x,Y,q.z,[0,1,0],[0,0,0,0],[b.kind,3,s.seed,0]))
     for(const [i,j,k] of T.ShapeUtils.triangulateShape(crown.map(q=>new T.Vector2(q.x,q.z)),[])){
@@ -192,7 +222,7 @@ export class Boxes{
 export function porches(list){
   const B=new Boxes()
   for(const b of list){
-    if(b.look||b.kind!==0||b.front<0||b.floors<2||b.floors>4||b.setback<2.5)continue
+    if(b.look||b.bare||b.kind!==0||b.front<0||b.floors<2||b.floors>4||b.setback<2.5)continue
     const s=styleOf(b),r=s.r,u=b.p[b.front],v=b.p[(b.front+1)%b.p.length],L=Math.hypot(v.x-u.x,v.z-u.z)
     if(L<4.6)continue
     const dx=(v.x-u.x)/L,dz=(v.z-u.z)/L,nx=dz,nz=-dx,yaw=Math.atan2(-dz,dx),metal=iron[Math.floor(r()*iron.length)]

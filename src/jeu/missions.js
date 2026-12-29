@@ -1,66 +1,57 @@
-// Story jobs and the taxi. Contacts and businesses are fictional; every place
-// is a real intersection resolved from the street graph.
-import {corner,monument,route,measure,dist,nearestRoad,along,roads,beyond,generator,nodes,quartiers} from './city.js'
+// Story jobs and the taxi. Missions come from the packs; their contacts and
+// businesses are fictional, and every place is a real intersection.
+import {corner,route,measure,dist,nearestRoad,along,roads,beyond,generator,quartiers} from './city.js'
+import {packs,refused} from './packs.js'
+import {steps,sample} from './steps.js'
 
-const at=(a,b)=>{const n=corner(a,b);if(!n)throw Error('Intersection introuvable : '+a+' / '+b);return {x:n.x,z:n.z,name:short(a)+' / '+short(b)}}
 export const short=n=>n.replace(/^(Rue|Avenue|Boulevard) (de la |de l'|des |du |de |d')?/,'').replace(/ (Est|Ouest)$/,'')
-const MR='Avenue du Mont-Royal Est',SD='Rue Saint-Denis',SL='Boulevard Saint-Laurent'
-const seconds=(points,speed,extra)=>Math.ceil(measure(route(points[0],points[1]))/speed+extra)
-const tour=points=>points.slice(1).reduce((s,p,i)=>s+measure(route(points[i],p)),0)
+// A place is a real corner, ["street","street"], or {x,z,nom}.
+export function place(l){
+  if(Number.isFinite(l?.x)&&Number.isFinite(l?.z))return {x:l.x,z:l.z,name:l.nom||''}
+  if(!Array.isArray(l)||l.length!==2)throw Error('lieu illisible : '+JSON.stringify(l))
+  const n=corner(...l);if(!n)throw Error('intersection introuvable : '+l.join(' / '))
+  return {x:n.x,z:n.z,name:short(l[0])+' / '+short(l[1])}
+}
 
-// Where a new game begins, and the default hideout.
-export const start=at(MR,'Rue Rivard')
-const kitchen=at('Rue Saint-Viateur Ouest','Rue Waverly')
-const drops=[at('Avenue Fairmount Ouest','Rue Clark'),at(SL,'Avenue Laurier Ouest'),at(SD,'Avenue Laurier Est'),at(MR,'Avenue Christophe-Colomb')]
-const works=[at('Rue Rachel Est','Rue Saint-Hubert'),at('Rue Marie-Anne Est','Rue Berri'),at('Rue Rachel Est','Rue Drolet')]
-const depot=at(MR,'Rue Fabre'),den=at('Rue Marie-Anne Est','Rue Garnier')
-const alley=[at(SL,'Rue Prince-Arthur Ouest'),at('Rue Saint-Dominique','Rue Roy Est'),at('Avenue Coloniale','Avenue Duluth Est'),at('Rue Rachel Est','Rue De Bullion'),at('Avenue de l\'Hôtel-de-Ville','Rue Marie-Anne Est'),at('Rue Drolet',MR),at('Rue Drolet','Rue Rachel Est'),at('Avenue Duluth Est','Rue Drolet'),at(SD,'Rue Roy Est')]
-const chase=[at(SD,'Rue Rachel Est'),at(SD,'Boulevard Saint-Joseph Est'),at('Boulevard Saint-Joseph Est','Rue de Brébeuf'),at('Rue De Brébeuf',MR),at(MR,'Avenue Papineau'),at('Avenue Papineau','Rue Rachel Est'),at('Rue Rachel Est','Avenue du Parc-La Fontaine'),at('Rue Rachel Est',SD)]
-const heist=[at(SL,'Avenue des Pins Est'),at(SL,'Avenue du Mont-Royal Ouest'),at('Avenue du Parc','Avenue du Mont-Royal Ouest')]
-// The monument sits off the roadway, so aim for the nearest point of the avenue.
-const statue=nearestRoad(monument)
-const summit={x:statue.x,z:statue.z,name:'Monument à George-Étienne Cartier'}
+// Where a new game begins, and the default hideout. A private pack may move it.
+export const corners=packs.findLast(p=>p.prive&&p.manifest.depart)?.manifest.depart||['Avenue du Mont-Royal Est','Rue Rivard']
+export const start=place(corners)
 
-export const missions=[
-  {id:'bagels',name:'Livraison tiède',contact:'Ginette',place:start,pay:600,
-    brief:'Mon livreur est coincé derrière un camion de déménagement. Va chercher la fournée dans le Mile End et livre-la avant qu’elle refroidisse. Un bagel froid, c’est un beigne triste.',
-    steps:[
-      {type:'go',at:kitchen,text:'Va chercher la fournée dans le Mile End'},
-      ...drops.map((p,i)=>({type:'go',at:p,text:'Livraison '+(i+1)+' sur 4 : '+p.name,...(i?{}:{clock:Math.ceil(tour([kitchen,...drops])/10+35)}),ammo:i===3?6:0}))
-    ],end:'Encore tièdes ! Garde le reste du sac : lancé avec F, un bagel de la veille assomme son homme.'},
-  {id:'cones',name:'Cône-traband',contact:'Réjean',place:at(SD,'Avenue Duluth Est'),pay:900,
-    brief:'Trois chantiers, zéro ouvrier depuis 2019. Les cônes ont pris racine. Rentre dedans. Tous. La Ville croira à un coup de vent.',
-    steps:[{type:'cones',sites:works,clock:Math.ceil(tour([at(SD,'Avenue Duluth Est'),...works])/8+55),text:'Renverse tous les cônes des trois chantiers'},{type:'escape',heat:2,text:'Un voisin a filmé. Sème la police'}],
-    end:'On voit enfin la rue ! Ça va durer au moins une semaine.'},
-  {id:'depot',name:'Le coup du dépanneur',contact:'Ti-Guy',place:at(MR,'Avenue De Lorimier'),pay:1500,
-    brief:'Le proprio du dep m’a « emprunté » ma collection de cartes de hockey. Elle est derrière le comptoir. Tu entres, tu prends la mallette, tu ne touches pas aux chips.',
-    steps:[{type:'go',at:depot,foot:true,text:'Descends et prends la mallette à pied'},{type:'escape',heat:3,text:'L’alarme ! Sème la police'},{type:'go',at:den,text:'Livre la mallette à Ti-Guy'}],
-    end:'Ma recrue de 1971 ! Bon, il a mangé dessus. Mais quand même.'},
-  {id:'tail',name:'Filature sur Saint-Denis',contact:'Maude',place:at('Rue Rachel Est','Rue Rivard'),pay:2000,
-    brief:'Un gars en Safari noire revend des vignettes de stationnement contrefaites. Rattrape-le et arrête son char : quatre bons coups de pare-chocs, ou des bagels.',
-    steps:[{type:'chase',path:chase,text:'Rattrape la Safari noire et percute-la'},{type:'go',at:at(SL,'Rue Marie-Anne Est'),text:'Rapporte les vignettes à Maude'}],
-    end:'Secteur 14, valide jusqu’en 2094. C’est presque de l’art.'},
-  {id:'race',name:'Grand Prix des ruelles',contact:'Zoé',place:alley[0],pay:2600,
-    brief:'Pas de commanditaire, pas de bourse fédérale. Trois chars, huit portes, des rues étroites. Le premier rendu sur Saint-Denis gagne. Attention aux cordes à linge.',
-    steps:[{type:'race',path:alley.slice(1),text:'Passe les portes et finis premier'}],
-    end:'Mon beau-frère pleure dans son char. Belle course.'},
-  {id:'boss',name:'Minuit sur la Main',contact:'Ginette',place:at(SL,'Avenue Duluth Est'),pay:5000,
-    brief:'La Ville veut remplacer tous les fours à bois du quartier par des micro-ondes. Les trois dossiers sont dans des bureaux sur la Main. Ramasse-les et apporte tout au monument, au pied du mont Royal.',
-    steps:[...heist.map((p,i)=>({type:'go',at:p,text:'Ramasse le dossier '+(i+1)+' sur 3',heat:i?1:2})),{type:'escape',heat:4,text:'Tout le poste de quartier est dehors. Disparais'},{type:'go',at:summit,text:'Rejoins le monument au pied de la montagne'}],
-    end:'Le bagel est sauvé. Le Plateau t’appartient. Enfin, jusqu’au 1er juillet.'}
-]
+// ——— Missions, from missions.json to what the game plays. The keys of a step
+// are kept for the pack that defines its type, in `data`.
+const TYPES={aller:'go',semer:'escape',cones:'cones',poursuite:'chase',course:'race'}
+const full=(p,id)=>id.includes('/')?id:p.id+'/'+id
+const need=(o,...keys)=>{for(const k of keys)if(o[k]==null||o[k]==='')throw Error('il manque « '+k+' »')}
+function step(p,e){
+  need(e,'type','texte')
+  const type=TYPES[e.type]||full(p,e.type)
+  if(type==='go')need(e,'lieu');if(type==='escape')need(e,'police');if(type==='cones')need(e,'lieux');if(type==='chase'||type==='race')need(e,'parcours')
+  return {type,text:e.texte,data:e,clock:e.chrono,ammo:e.bagels,heat:e.police,foot:!!e.aPied,
+    ...(e.lieu?{at:place(e.lieu)}:{}),...(e.lieux?{sites:e.lieux.map(place)}:{}),...(e.parcours?{path:e.parcours.map(place)}:{}),
+    ...(type==='chase'?{hits:e.coups||4,color:parseInt((e.couleur||'#17171c').slice(1),16),lost:e.perdu||'La cible t’a semé.'}:{})}
+}
+export const missions=[]
+for(const p of packs)for(const m of p.missions||[])try{
+  need(m,'id','nom','contact','lieu','paie','intro','etapes','fin')
+  if(!m.etapes.length)throw Error('aucune étape')
+  if(missions.some(o=>o.id===full(p,m.id)))throw Error('id en double')
+  missions.push({id:full(p,m.id),pack:p,name:m.nom,contact:m.contact,place:place(m.lieu),pay:m.paie,needs:(m.apres||[]).map(id=>full(p,id)),brief:m.intro,steps:m.etapes.map(e=>step(p,e)),end:m.fin})
+}catch(e){refused.push({id:p.id+'/'+m.id,nom:m.nom||p.nom,why:e.message})}
 
 export class Jobs{
   constructor(game){
     this.game=game;this.active=null;this.step=0;this.time=0;this.done=[]
     this.rivals=[];this.cones=[];this.progress=0;this.taxi=null;this.fares=0;this.result=null
+    this.kinds=Object.create(steps) // packs add theirs before the first mission
   }
   get current(){return this.active?.steps[this.step]}
-  get available(){return missions.filter((m,i)=>i<=this.unlocked)}
-  get unlocked(){let n=0;while(n<missions.length&&this.done.includes(missions[n].id))n++;return n}
+  // Missions whose pack still stands and whose steps are all known here.
+  get all(){return missions.filter(m=>!m.pack.failed&&m.steps.every(s=>this.kinds[s.type]&&!this.kinds[s.type].pack?.failed))}
+  open(m){return m.needs.every(id=>this.done.includes(id))}
+  get available(){return this.all.filter(m=>this.open(m))}
   get contact(){
     // Only the next story contact shouts for attention; older ones stay on the map.
-    return missions[this.unlocked]||null
+    return this.available.find(m=>!this.done.includes(m.id))||null
   }
   begin(m){
     const g=this.game
@@ -71,31 +62,19 @@ export class Jobs{
   }
   advance(){
     const g=this.game
+    if(this.step>=0)this.kinds[this.current.type].end?.(this.current,this)
     if(++this.step>=this.active.steps.length){this.finish(true);return}
     const s=this.current
     this.progress=0
     if(s.clock)this.time=s.clock
-    if(s.type==='escape'){this.time=0;g.wanted(s.heat-g.heat)}
-    if(s.type==='cones')this.cones=s.sites.flatMap(p=>g.placeCones(p,6))
-    if(s.type==='chase'){
-      const line=s.path.slice(1).reduce((r,p,i)=>[...r,...route(s.path[i],p).slice(r.length?1:0)],[])
-      this.rivals=[runner(line,1.5,2,0x17171c,19)];this.rivals[0].target=true;this.rivals[0].hits=0
-      this.rivals[0].s=Math.min(35,this.rivals[0].line.total)
-    }
-    if(s.type==='race'){
-      const from=this.active.place
-      const line=[from,...s.path].slice(1).reduce((r,p,i)=>[...r,...route([from,...s.path][i],p).slice(r.length?1:0)],[])
-      this.rivals=[[-1.7,0,0x1d9bd8,14.6],[1.7,1,0x8fce3f,13.9]].map(v=>runner(line,...v))
-      const car=g.car||g.summon();g.car=car
-      const pose=sample(this.rivals[0],0)
-      Object.assign(car,{x:pose.x-Math.sin(pose.a)*6,z:pose.z+Math.cos(pose.a)*6,a:pose.a,speed:0,drift:0})
-      this.hold=3
-    }
+    this.kinds[s.type].begin?.(s,this)
+    if(!this.active)return
     g.event('','gate')
   }
   finish(won,why=''){
     const g=this.game,m=this.active
     for(const c of this.cones)c.gone=true
+    this.kinds[this.current?.type]?.end?.(this.current,this)
     this.cones=[];this.rivals=[];this.active=null;this.time=0;this.hold=0
     if(won){
       const first=!this.done.includes(m.id),pay=first?m.pay:Math.round(m.pay*.4)
@@ -104,29 +83,18 @@ export class Jobs{
       this.result={won,title:'Mission réussie',name:m.name,text:m.end,pay}
     }else{g.event('','alert');this.result={won,title:'Mission échouée',name:m.name,text:why,pay:0,retry:m}}
     this.resultUntil=g.clock+6.5
+    g.tell('mission',{id:m.id,won})
   }
   get target(){
-    const s=this.current,g=this.game
+    const s=this.current
     if(this.taxi)return this.taxi.rider?this.taxi.to:this.taxi.from
-    if(!s)return null
-    if(s.type==='go')return s.at
-    if(s.type==='race')return s.path[this.progress]
-    if(s.type==='chase')return this.rivals[0]
-    if(s.type==='cones'){
-      let best=null
-      for(const c of this.cones)if(!c.hit&&(!best||dist(c,g.player)<dist(best,g.player)))best=c
-      return best
-    }
-    return null
+    return s&&this.kinds[s.type].target?.(s,this)||null
   }
   get text(){
     const s=this.current
     if(this.taxi)return this.taxi.rider?'Dépose le client : '+this.taxi.to.name:'Va chercher le client'
     if(!s)return ''
-    if(s.type==='cones')return s.text+' · '+this.cones.filter(c=>c.hit).length+' / '+this.cones.length
-    if(s.type==='chase')return s.text+' · '+this.rivals[0].hits+' / 4'
-    if(s.type==='race')return 'Porte '+(this.progress+1)+' sur '+s.path.length+' · position '+this.position+' / 3'
-    return s.text
+    return this.kinds[s.type].text?.(s,this)??s.text
   }
   get position(){
     // Compare the distance left on the shared racing line.
@@ -137,31 +105,14 @@ export class Jobs{
     return 1+this.rivals.filter(r=>r.s>mine).length
   }
   update(dt){
-    const g=this.game,p=g.player,s=this.current
+    const g=this.game,s=this.current
     if(this.taxi)this.drive(dt)
     if(!s)return
     if(this.hold>0){this.hold-=dt;return}
     if(this.time>0){this.time-=dt;if(this.time<=0){this.finish(false,'Trop tard : le temps est écoulé.');return}}
     for(const r of this.rivals)this.move(r,dt)
     if(g.metro)return // nothing up there can be reached from the tunnel
-    if(s.type==='go'&&dist(p,s.at)<(s.foot?4:8)&&(s.foot?!g.car:Math.abs(p.speed)<60)){
-      if(s.ammo)g.ammo+=s.ammo
-      if(s.heat)g.wanted(s.heat)
-      this.advance()
-    }else if(s.type==='escape'&&!g.heat)this.advance()
-    else if(s.type==='cones'&&this.cones.every(c=>c.hit)){this.time=0;this.advance()}
-    else if(s.type==='race'&&dist(p,s.path[this.progress])<10){
-      g.event('','gate')
-      if(++this.progress===s.path.length){
-        const place=1+this.rivals.filter(r=>r.s>=r.line.total).length
-        this.progress--
-        this.finish(place===1,'Tu finis '+place+'e. Coupe mieux tes virages et garde du turbo.')
-      }
-    }else if(s.type==='chase'){
-      const r=this.rivals[0]
-      if(r.hits>=4){this.rivals=[];g.loose.push(Object.assign(g.spawn(r.x,r.z,r.a,2,r.color),{health:20}));this.advance()}
-      else if(dist(p,r)>330)this.finish(false,'La Safari t’a semé.')
-    }
+    this.kinds[s.type].update(s,dt,this)
   }
   move(r,dt){
     const {line}=r,s=this.current
@@ -222,28 +173,6 @@ function pickup(p,min,max){
     if(d>min&&d<max&&!beyond(q.x,q.z))return {x:q.x,z:q.z,name:short(r.name)}
   }
   return {...start}
-}
-function runner(points,lane,style,color,pace){
-  const at=[0]
-  for(let i=1;i<points.length;i++)at.push(at[i-1]+dist(points[i],points[i-1]))
-  const line={points,at,total:at.at(-1)}
-  const r={line,lane,style,color,pace,s:0,speed:0,drift:0,health:100}
-  // Where each checkpoint falls on the line, in order.
-  line.gates=[];let from=0
-  for(const g of alley.slice(1)){
-    let best=from,d=Infinity
-    for(let i=from;i<points.length;i++){const e=dist(points[i],g);if(e<d-.01){d=e;best=i}if(d<1&&e>40)break}
-    line.gates.push(at[best]);from=best
-  }
-  return Object.assign(r,sample(r,0))
-}
-export function sample(r,s){
-  const {points,at,total}=r.line
-  s=Math.max(0,Math.min(total,s))
-  let lo=1,hi=at.length-1
-  while(lo<hi){const m=(lo+hi)>>1;if(at[m]<s)lo=m+1;else hi=m}
-  const a=points[lo-1],b=points[lo],l=at[lo]-at[lo-1]||1,k=(s-at[lo-1])/l,dx=(b.x-a.x)/l,dz=(b.z-a.z)/l
-  return {x:a.x+(b.x-a.x)*k-dz*r.lane,z:a.z+(b.z-a.z)*k+dx*r.lane,a:Math.atan2(dx,-dz)}
 }
 // Golden bagels hidden in the back alleys, ten to a district.
 export const treasures=[]

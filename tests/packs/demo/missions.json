@@ -1,0 +1,4 @@
+[
+  {"id":"patience","nom":"Patience","contact":"Léa","lieu":["Avenue du Mont-Royal Est","Rue Fabre"],"paie":100,"intro":"Attends un peu.","etapes":[{"type":"demo/attendre","duree":2,"texte":"Attends"}],"fin":"Bravo."},
+  {"id":"apres","nom":"Après","contact":"Léa","lieu":["Avenue du Mont-Royal Est","Rue Fabre"],"paie":100,"apres":["patience","base/bagels"],"intro":"Encore.","etapes":[{"type":"demo/casse","texte":"Casse"}],"fin":"Bravo."}
+]

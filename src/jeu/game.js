@@ -6,6 +6,8 @@ import {Metro,entrances} from './metro.js'
 import {stride,usable,onStreet} from './sidewalks.js'
 import {trim} from './cycling.js'
 import {Jobs,missions,start,treasures,short} from './missions.js'
+import {attach,spaces,noParking} from './api.js'
+import {guard} from './packs.js'
 
 export {missions,treasures,short,dist,delta}
 // Cars are drawn a touch smaller than their models, closer to life.
@@ -36,11 +38,13 @@ export class Game{
     this.owned={kit:false,tank:false};this.paint=0;this.season=0;this.sky=0;this.radio=1
     this.found=new Set()
     this.traffic=[];this.loose=[];this.parked=[];this.cops=[];this.peds=[];this.bagels=[];this.cones=[];this.docks=[]
-    this.walker=this.spawn(0,0,0,0,0);this.metro=null
+    this.walker=this.spawn(0,0,0,0,0);this.metro=null;this.place=null
     this.car=null;this.first=this.spawn(0,0,0,0,paints[0][1]);this.first.mine=true
     this.loose.push(this.first)
     this.stance='stand';this.height=0;this.lift=0;this.landing=0;this.fall=0
     this.jobs=new Jobs(this)
+    this.memory={} // what packs keep, by pack
+    attach(this)
     this.destination=null;this.path=null;this.street='';this.chat=null
     this.sites=worksites()
     for(const s of this.sites)this.cones.push(...s.cones)
@@ -54,10 +58,12 @@ export class Game{
   get player(){return this.car||this.walker}
   get riding(){return this.car?.style===5}
   // In a place of its own, out of the city.
-  get sheltered(){return !!this.metro}
+  get sheltered(){return !!this.metro||!!this.place}
   get airborne(){return this.height>0||this.lift!==0}
   get cars(){return [...this.traffic,...this.loose,...this.parked,...this.cops]}
   message(text,kind='ok'){this.event(text,kind)}
+  // Let the packs know.
+  tell(name,value){for(const l of this.listeners)if(l.name===name)guard(l.pack,l.run,value)}
 
   // ——— Placement
   begin(place){
@@ -65,7 +71,7 @@ export class Game{
     const {road}=near,s=clamp(near.s,12,road.length-12),dir=road.one||near.s<road.length/2?1:-1
     const q=along(road,dir>0?s:road.length-s,dir,road.one?0:road.width/4)
     Object.assign(this.first,{x:q.x,z:q.z,a:q.a,base:roadLevel(road,q.x,q.z),speed:0,drift:0,vx:0,vz:0,health:100})
-    this.car=null;this.metro=null;this.walker.base=0;this.enter(this.first,true)
+    this.car=null;this.metro=null;this.place=null;this.walker.base=0;this.enter(this.first,true)
     this.fall=0;this.health=Math.max(60,this.health);this.stance='stand';this.height=this.lift=0
     this.traffic=[];this.peds=[];this.timers.near=0
     this.refresh();this.populate(true)
@@ -103,6 +109,12 @@ export class Game{
     if(this.chat||this.fall>0||this.jobs.hold>0)return null
     const p=this.player
     if(this.metro){const w=this.metro.way;return w?{label:w.leave,type:'metro',way:w}:null}
+    if(!this.car&&!apart(p,{base:0})){
+      const side=this.place?'in':'out',reach=this.place?.9:1.5
+      for(const o of this.place?[this.place]:this.places)if(!o.pack.failed)for(const d of o.doors)if(dist(d[side],p)<reach)return {label:this.place?d.leave:d.enter,type:'door',door:d,of:o}
+      if(this.place)return null
+    }
+    for(const o of this.actions)if(!o.pack.failed&&!this.sheltered&&dist(o.at,p)<o.radius&&(!o.test||guard(o.pack,o.test)))return {label:o.label,type:'pack',of:o}
     if(!this.car){
       const e=apart(p,{base:0})?null:entrances.find(e=>dist(e.out,p)<1.6)
       if(e)return {label:e.enter,type:'metro',way:e}
@@ -132,7 +144,9 @@ export class Game{
       this.hour=(this.hour+7)%24;this.health=100;this.ammo=Math.max(this.ammo,12)
       if(this.car)this.car.health=100
       this.message('Reposé. Santé, char et bagels refaits','win')
-    }else if(a.type==='metro')this.subway(a.way)
+    }else if(a.type==='door')this.pass(a.door,a.of)
+    else if(a.type==='pack')guard(a.of.pack,a.of.run)
+    else if(a.type==='metro')this.subway(a.way)
     else if(a.type==='exit')this.leave()
     else if(a.type==='car')this.enter(a.car)
     else if(a.type==='chat')this.gossip(a.ped)
@@ -144,6 +158,15 @@ export class Game{
     Object.assign(this.walker,this.metro?way.in:way.out,{speed:0,drift:0,base:0})
     this.stance='stand';this.height=this.lift=0;this.timers.street=this.timers.near=this.timers.path=0
     this.message(this.metro?'Station '+way.st.name:way.name)
+  }
+  // Through a door of a pack's place, in or out.
+  pass(door,of=this.place){
+    if(!this.place&&this.heat){this.message('Sème la police avant d’entrer','warn');return}
+    this.place=this.place?null:of
+    Object.assign(this.walker,this.place?door.in:door.out,{speed:0,drift:0,base:0})
+    this.stance='stand';this.height=this.lift=0;this.timers.street=0
+    if(this.place)this.message(of.welcome||of.name)
+    this.tell('interior',this.place?.id||null)
   }
   answer(i){const c=this.chat?.choices[i];if(!c)return;this.chat=null;c.run()}
   gossip(n){
@@ -433,12 +456,13 @@ export class Game{
     const p=this.walker
     if(this.fall>0){this.fall-=dt;p.speed=0;return}
     const throttle=Number(!!k.up)-Number(!!k.down),steer=Number(!!k.right)-Number(!!k.left)
-    const pace=this.metro?this.stance==='crouch'?1.4:k.turbo&&throttle>0?6:2.8:this.stance==='crouch'?2.8:k.turbo&&throttle>0?8.8:4.6
+    const pace=this.metro?this.stance==='crouch'?1.4:k.turbo&&throttle>0?6:2.8:this.place?this.stance==='crouch'?1.2:k.turbo&&throttle>0?3.4:1.9:this.stance==='crouch'?2.8:k.turbo&&throttle>0?8.8:4.6
     p.speed+=(throttle*pace*(throttle<0?.6:1)-p.speed)*(1-Math.exp(-dt*12))
     if(Math.abs(p.speed)<.05)p.speed=0
     p.a+=steer*dt*(this.sheltered?2:2.7)
     if(this.metro){this.metro.step(dt,p);return}
     p.x+=Math.sin(p.a)*p.speed*dt;p.z-=Math.cos(p.a)*p.speed*dt
+    if(this.place){guard(this.place.pack,this.place.push,p);return}
     const wall=pushDisc(p.x,p.z,.36,p.base);if(wall){p.x+=wall.x;p.z+=wall.z}
     p.base=level(p.x,p.z,p.base)
     for(const c of [...this.traffic,...this.parked,...this.loose,...this.cops,...this.jobs.rivals]){
@@ -588,7 +612,7 @@ export class Game{
     const p=this.player
     this.parked=[]
     const near=[...roadsNear(p.x,p.z,125)].filter(r=>r.cls<5)
-    for(const slots of near.map(r=>r.slots??=kerb(r))){
+    for(const slots of [spaces(),...near.map(r=>r.slots??=kerb(r))]){
       for(const s of slots){
         if(s.taken||s.rank>=this.density.parked||Math.abs(s.x-p.x)>150||Math.abs(s.z-p.z)>150)continue
         if(!s.car){
@@ -655,6 +679,9 @@ export class Game{
   update(dt,k){
     if(this.chat)return
     this.clock+=dt;this.cool-=dt
+    // A place whose pack broke down lets its visitor out.
+    if(this.place?.pack.failed)this.pass(this.place.doors[0])
+    this.tell('tick',dt)
     if(!this.sky)this.hour=(this.hour+dt/60)%24
     this.flash=Math.max(0,this.flash-dt*1.6);this.shake=Math.max(0,this.shake-dt*2.6)
     if(this.clock>(this.rest||0))this.health=Math.min(100,this.health+dt*3)
@@ -674,11 +701,11 @@ export class Game{
     if((this.timers.street-=dt)<=0){
       this.timers.street=.3
       const q=nearestRoad(p,r=>r.cls<5&&!!r.name&&fits(r,p),60)
-      this.street=this.metro?this.metro.name:q&&q.d<q.road.width/2+16?q.road.name:nearestRoad(p,()=>true)?.road.cls===5?'Ruelle':q?.road.name||quartierAt(p).nom
+      this.street=this.metro?this.metro.name:this.place?[this.place.name,guard(this.place.pack,()=>this.place.room?.(p.x,p.z))].filter(Boolean).join(' · '):q&&q.d<q.road.width/2+16?q.road.name:nearestRoad(p,()=>true)?.road.cls===5?'Ruelle':q?.road.name||quartierAt(p).nom
     }
     if((this.timers.zone=(this.timers.zone||0)-dt)<=0){
       this.timers.zone=1
-      const q=quartierAt(p);if(q!==this.quartier){if(this.quartier)this.message(q.nom,'gate');this.quartier=q}
+      const q=quartierAt(p);if(q!==this.quartier){if(this.quartier)this.message(q.nom,'gate');this.quartier=q;this.tell('quartier',q.id)}
     }
     if((this.timers.path-=dt)<=0){
       this.timers.path=1.1
@@ -720,7 +747,7 @@ function kerb(r){
     // Full at the top of the slider; an ordinary day leaves gaps.
     const rank=random()/(r.cls===4?.7:.52)
     const q=along(r,s,1,side*(r.width/2-(side>0?r.r:r.l)-BAY/2))
-    if(forecourt(q.x,q.z))continue
+    if(noParking(q.x,q.z)||forecourt(q.x,q.z))continue
     // Nor on another street that runs into this one at an angle.
     if([-2,2].some(e=>onRoad({x:q.x+Math.sin(q.a)*e,z:q.z-Math.cos(q.a)*e},o=>o!==r&&![o.a,o.b].some(n=>n===r.a||n===r.b),.3)))continue
     if(deep&&Math.abs(roadLevel(r,q.x,q.z))>.05)continue

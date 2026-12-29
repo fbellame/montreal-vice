@@ -1,10 +1,35 @@
 import {defineConfig} from 'vite'
-import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {existsSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
+import {basename,join,resolve} from 'node:path'
 
+// Private packs, listed in packs.local.json, are served by `npm run dev` and
+// built by `npm run build:prive`. `npm run build` never sees them: that is what
+// goes online.
+const ID='virtual:packs-prives'
+function prives(on){
+  const folders=on&&existsSync('packs.local.json')?JSON.parse(readFileSync('packs.local.json','utf8')).packs.map(d=>resolve(d)):[]
+  for(const d of folders)if(!existsSync(join(d,'pack.json')))throw Error('packs.local.json : aucun pack.json dans '+d)
+  return {folders,plugin:{
+    name:'packs-prives',
+    resolveId:id=>id===ID?'\0'+ID:null,
+    load(id){
+      if(id!=='\0'+ID)return
+      const head=[]
+      const list=folders.map((d,n)=>{
+        const at=f=>JSON.stringify(join(d,f)),has=f=>existsSync(join(d,f)),json=f=>has(f)?readFileSync(join(d,f),'utf8'):'undefined'
+        const files=has('assets')?readdirSync(join(d,'assets'),{recursive:true,withFileTypes:true}).filter(e=>e.isFile()&&!e.name.startsWith('.')).map(e=>join(e.parentPath,e.name).slice(join(d,'assets').length+1)):[]
+        files.forEach((f,i)=>head.push('import a'+n+'_'+i+' from '+JSON.stringify(join(d,'assets',f)+'?url')))
+        return '{dossier:'+JSON.stringify(basename(d))+',prive:true,manifest:'+json('pack.json')+',missions:'+json('missions.json')+',retouches:'+json('retouches.json')+
+          ',code:'+(has('index.js')?'()=>import('+at('index.js')+')':'undefined')+',vue:'+(has('view.js')?'()=>import('+at('view.js')+')':'undefined')+
+          ',assets:{'+files.map((f,i)=>JSON.stringify(f)+':a'+n+'_'+i).join(',')+'}}'
+      })
+      return head.join('\n')+'\nexport default ['+list.join(',\n')+']'
+    }
+  }}
+}
 // Besides the site, dist/ gets montreal-vice.html: everything in one file, to
 // be opened with a double click and played offline.
-const offline={
+const offline=prive=>({
   name:'offline-copy',
   apply:'build',
   writeBundle({dir}){
@@ -14,11 +39,25 @@ const offline={
     const html=read('index.html')
       .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/,(_,file)=>'<style>'+read(file)+'</style>')
       .replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/,(_,file)=>maps+'<script type="module">'+read(file).replace(/<\/script/gi,'<\\/script')+'</script>')
-    writeFileSync(join(dir,'montreal-vice.html'),html)
+    // The private version is that one file and nothing else.
+    if(prive)rmSync(dir,{recursive:true})
+    if(prive)mkdirSync(dir)
+    writeFileSync(join(dir,prive?'montreal-vice-prive.html':'montreal-vice.html'),html)
   }
-}
-export default defineConfig({
-  base:'./',
-  build:{assetsInlineLimit:100000,chunkSizeWarningLimit:3200},
-  plugins:[offline]
+})
+export default defineConfig(({command,mode,isPreview})=>{
+  const prive=command==='build'&&mode==='prive',{folders,plugin}=prives(prive||command==='serve'&&!isPreview)
+  return {
+    base:'./',
+    server:{fs:{allow:['.',...folders]}},
+    build:{
+      outDir:prive?'prive':'dist',
+      // The offline copy is a single file: no separate chunks, and what packs
+      // bring along travels inside it.
+      assetsInlineLimit:(file,content)=>!file.endsWith('/decor.json')&&(prive||/\/packs\/[^/]+\/assets\//.test(file)||content.length<100000),
+      chunkSizeWarningLimit:3200,
+      rolldownOptions:{output:{codeSplitting:false}}
+    },
+    plugins:[plugin,offline(prive)]
+  }
 })

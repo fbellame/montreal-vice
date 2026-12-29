@@ -17,6 +17,7 @@ import {furnish,inventory,signals,shopSigns,cornerSigns,landmarks,poolMaterial} 
 import {fleet,Swarm} from './fleet.js'
 import {sky} from './sky.js'
 import {env} from './materials.js'
+import {furnishScene} from './api-view.js'
 
 const FAR=950,DETAIL=165,FURNITURE=430
 // Distance to the first bus on the way to the camera: it is tall enough to swallow it.
@@ -65,7 +66,8 @@ export function view(game){
     D.cells=[...D.by.keys].map(k=>{const [i,j]=k.split(',').map(Number);return {k,x:i*CHUNK+half,z:j*CHUNK+half}});yield
     const glows=[heroDetails(fixed,Boxes,q.buildings),gasDetails(fixed,stations.filter(s=>s.q===q)),metroDetails(fixed,entrances.filter(e=>quartierAt(e)===q))]
     const lights=signals(fixed,q),signs=shopSigns(fixed,q.buildings)
-    D.live=(game,p)=>{for(const g of glows)g();lights(game);signs(p)}
+    yield;const packs=furnishScene(q,fixed)
+    D.live=(game,p,dt)=>{for(const g of glows)g();lights(game);signs(p);packs(game,dt)}
     scene.add(fixed);districts.set(q,D);planned=0
   })
   onDeparture(q=>{
@@ -105,7 +107,7 @@ export function view(game){
   const gate=new T.Group(),beamGeo=new T.CylinderGeometry(1,1,1,40,1,true),beam=(color,power)=>new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:{c:{value:new T.Color(color)},p:{value:power}},vertexShader:'varying float v;void main(){v=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying float v;uniform vec3 c;uniform float p;void main(){gl_FragColor=vec4(c,pow(1.-v,2.)*p);}'})
   const ringGeo=new T.RingGeometry(.94,1,56).rotateX(-Math.PI/2)
   const marker=(color,r,h)=>{const g=new T.Group(),w=new T.Mesh(beamGeo,beam(color,.8)),o=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color,side:T.DoubleSide}));w.scale.set(r,h,r);w.position.y=h/2;o.scale.setScalar(r);o.position.y=.06;g.add(w,o);scene.add(g);return g}
-  const target=marker(0xffc62e,6,3.4),house=marker(0x4fe0b0,3.4,2.6),people=Array.from({length:6},()=>marker(0xff5a3c,3.4,3))
+  const target=marker(0xffc62e,6,3.4),house=marker(0x4fe0b0,3.4,2.6),people=[],person=i=>people[i]??=marker(0xff5a3c,3.4,3)
   const pointer=new T.Group();{const m=new T.Mesh(new T.ConeGeometry(.85,1.5,4),new T.MeshBasicMaterial({color:0xffc62e}));m.rotation.x=Math.PI;pointer.add(m);scene.add(pointer)}
   const orange=mergeCone(),cones=new Swarm(scene,orange,new T.MeshLambertMaterial({vertexColors:true}),260)
   const bagelGeo=new T.TorusGeometry(.17,.085,8,16),bagels=new Swarm(scene,bagelGeo,new T.MeshLambertMaterial(),40)
@@ -115,7 +117,7 @@ export function view(game){
   const smoke=new Swarm(scene,new T.IcosahedronGeometry(1,1),new T.MeshLambertMaterial({transparent:true,opacity:.42,depthWrite:false}),90,false),puffs=[]
   const flames=[-1,1].map(()=>halo(scene,0,0,0,1.3,0x3fb8ff))
   const flakes=(()=>{const n=2600,a=new Float32Array(n*3);for(let i=0;i<n*3;i++)a[i]=Math.random()*60;const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a,3))
-    const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:env.time,snow:env.snow,eye:{value:new T.Vector3()}},vertexShader:'uniform float time;uniform vec3 eye;varying float a;void main(){vec3 p=position;p.y-=time*(2.2+fract(position.x*7.)*1.6);p.x+=sin(time*.7+position.z)*1.4+time*.8;p=mod(p-eye,60.)-30.+eye;vec4 v=viewMatrix*vec4(p,1.);a=smoothstep(30.,18.,-v.z);if(p.x>-26.4&&p.x<-12.1&&p.z>-1152.&&p.z<-1138.)a=0.;gl_Position=projectionMatrix*v;gl_PointSize=min(9.,68./-v.z);}',fragmentShader:'uniform float snow;varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,1.,1.,smoothstep(.5,.1,d)*a*snow*.85);}'})
+    const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:env.time,snow:env.snow,eye:{value:new T.Vector3()},dry:{value:new T.Vector4()}},vertexShader:'uniform float time;uniform vec3 eye;uniform vec4 dry;varying float a;void main(){vec3 p=position;p.y-=time*(2.2+fract(position.x*7.)*1.6);p.x+=sin(time*.7+position.z)*1.4+time*.8;p=mod(p-eye,60.)-30.+eye;vec4 v=viewMatrix*vec4(p,1.);a=smoothstep(30.,18.,-v.z);if(p.x>dry.x&&p.x<dry.z&&p.z>dry.y&&p.z<dry.w)a=0.;gl_Position=projectionMatrix*v;gl_PointSize=min(9.,68./-v.z);}',fragmentShader:'uniform float snow;varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,1.,1.,smoothstep(.5,.1,d)*a*snow*.85);}'})
     const p=new T.Points(g,m);p.frustumCulled=false;scene.add(p);return p})()
   const headlight=new T.SpotLight(0xfff0d0,0,48,.55,.75,1.1);scene.add(headlight,headlight.target)
 
@@ -145,13 +147,20 @@ export function view(game){
     const shake=game.shake*game.shake*.22
     cam.position.set(ex+(Math.random()-.5)*shake,eye+(Math.random()-.5)*shake,ez+(Math.random()-.5)*shake)
     cam.rotation.y=-heading;cam.rotation.x=-(foot?.13:.105)-tight*.62+tip;cam.rotation.z=car?-car.drift*.05:0
-    const fov=(game.nitro?74:60)+Math.min(9,speed*.16);cam.fov+=(fov-cam.fov)*(1-Math.exp(-dt*4))
+    // Rooms are too tight for a chase camera: look through the player's eyes.
+    const inside=!!game.place
+    if(inside){
+      stoop+=((game.stance==='crouch'?.95:1.62)-stoop)*(1-Math.exp(-dt*9));heading+=delta(p.a+look,heading)*(1-Math.exp(-dt*16))
+      cam.position.set(p.x,stoop+Math.sin(t*9)*.012*Math.min(1,speed),p.z);cam.rotation.set(-.1,-heading,0)
+    }
+    if(cam.near!==(inside?.05:.25))cam.near=inside?.05:.25
+    const fov=inside?cam.aspect<.85?82:68:(game.nitro?74:60)+Math.min(9,speed*.16);cam.fov+=(fov-cam.fov)*(1-Math.exp(-dt*4))
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
 
-    light(cam,game,p);for(const D of districts.values())D.live(game,p);corners(p,t);poolMaterial.opacity=env.night.value*.5
+    light(cam,game,p);for(const D of districts.values())D.live(game,p,dt);corners(p,t);poolMaterial.opacity=env.night.value*.5
     if(car){car.pitch=(car.pitch||0)+((clamp((car.speed-(car.was??car.speed))/Math.max(dt,.004),-30,20)*.0022)-(car.pitch||0))*.12;car.was=car.speed;const l=clamp(delta(car.a,car.wasA??car.a)/Math.max(dt,.004)*.16,-.45,.45);car.lean=(car.lean||0)+(l-(car.lean||0))*.15;car.wasA=car.a}
     cars.draw(game,p,260)
-    me.visible=foot||bike
+    me.visible=(foot||bike)&&!inside
     if(me.visible){
       Object.assign(pose,{airborne:game.airborne,stance:bike?'crouch':game.stance,landing:game.landing,height:bike?.42:game.height});pose.game.clock=t
       const w=game.walker
@@ -162,8 +171,9 @@ export function view(game){
     target.visible=!!goal&&!goal.hits&&(game.jobs.active||game.jobs.taxi||!!game.destination)&&dist(goal,p)<500
     pointer.visible=!!goal&&dist(goal,p)<420&&(game.jobs.active||game.jobs.taxi||!!game.destination)
     if(goal){const cones=game.jobs.current?.type==='cones';if(cones)target.visible=false;target.position.set(goal.x,level(goal.x,goal.z),goal.z);pointer.position.set(goal.x,(cones?2.2:goal.line?3.6:5)+Math.sin(t*3.6)*.22,goal.z);pointer.rotation.y=t*1.8;pointer.scale.setScalar(clamp(dist(goal,p)/45,.6,2.2)*(cones?.6:1))}
-    house.visible=!game.jobs.active&&dist(game.home,p)<240;house.position.set(game.home.x,0,game.home.z)
-    people.forEach((g,i)=>{const m=game.jobs.available[i];g.visible=!!m&&!game.jobs.active&&!game.jobs.taxi&&dist(m.place,p)<260;if(m)g.position.set(m.place.x,0,m.place.z)})
+    house.visible=!inside&&!game.jobs.active&&dist(game.home,p)<240;house.position.set(game.home.x,0,game.home.z)
+    const near=inside||game.jobs.active||game.jobs.taxi?[]:game.jobs.available.filter(m=>dist(m.place,p)<260)
+    near.forEach((m,i)=>person(i).position.set(m.place.x,0,m.place.z));people.forEach((g,i)=>g.visible=i<near.length)
 
     const M=new T.Object3D()
     for(const c of game.cones){if(Math.abs(c.x-p.x)>170||Math.abs(c.z-p.z)>170||c.hit&&t-c.hit>9)continue;M.position.set(c.x,c.y+(c.hit&&!c.y?.12:0),c.z);M.rotation.set(c.hit?Math.min(1.6,c.roll):0,0,c.hit?c.roll*.4:0);M.updateMatrix();cones.put(M.matrix)}
@@ -182,7 +192,7 @@ export function view(game){
     for(let i=puffs.length;i--;){const q=puffs[i];q.age+=dt;if(q.age>1.25){puffs.splice(i,1);continue}q.y+=q.rise*dt;M.position.set(q.x,q.y,q.z);M.rotation.set(0,q.age,0);M.scale.setScalar(q.size*(1+q.age*1.7)*(1-Math.max(0,q.age-.75)*1.9));M.updateMatrix();smoke.put(M.matrix,q.color)}
     smoke.flush()
     flames.forEach((f,i)=>{f.visible=game.nitro&&!bike;if(f.visible){const s=i?1:-1,b=car.style===4?5.9:2.45;f.position.set(car.x-Math.sin(car.a)*b+s*.77*Math.cos(car.a),.33+car.base,car.z+Math.cos(car.a)*b+s*.77*Math.sin(car.a));f.scale.setScalar(1+Math.random()*.6)}})
-    flakes.visible=env.snow.value>.02;flakes.material.uniforms.eye.value.copy(cam.position)
+    flakes.visible=env.snow.value>.02;flakes.material.uniforms.eye.value.copy(cam.position);flakes.material.uniforms.dry.value.set(...(game.place?.dry||[0,0,0,0]))
     headlight.intensity=car&&!bike&&!car.dead?env.night.value*85:0
     if(car){headlight.position.set(car.x+Math.sin(car.a)*2.2,1.1+car.base,car.z-Math.cos(car.a)*2.2);const hx=car.x+Math.sin(car.a)*22,hz=car.z-Math.cos(car.a)*22;headlight.target.position.set(hx,.1+level(hx,hz,car.base),hz)}
     renderer.render(scene,cam)

@@ -30,6 +30,7 @@ npm ci
 npm run dev      # http://localhost:5173
 npm test
 npm run build    # dist/ : le site et montreal-vice.html
+npm run build:prive   # prive/ : avec tes packs privés, en un seul fichier
 ```
 
 Dans la console, en développement : `play()`, `game`, `draw`.
@@ -38,6 +39,7 @@ Dans la console, en développement : `play()`, `game`, `draw`.
 | --- | --- |
 | `src/jeu/` | Le jeu. Un fichier `x.js` contient les données et les collisions, `x-view.js` le rendu |
 | `quartiers/` | La carte, un dossier par quartier. Voir [docs/quartiers.md](docs/quartiers.md) |
+| `packs/` | Missions, décor, intérieurs, règles : un dossier par pack. Voir [docs/packs.md](docs/packs.md) |
 | `ville/` | Ce que les quartiers partagent : repère, date des données, découpage |
 | `tools/` | Le générateur de quartiers |
 | `tests/` | Simulation testée sans navigateur, avec un hasard fixé |
@@ -46,7 +48,7 @@ Unités : mètres. +x = est montréalais, −z = nord montréalais.
 
 ## Contribuer
 
-Le jeu est fait pour grandir : quartiers, détails, missions, gameplay. Tu peux déjà [ajouter un quartier](docs/quartiers.md#ajouter-un-quartier) avec une commande. Les **packs** de missions, d'intérieurs et de gameplay arrivent, avec un guide pour les IA qui contribuent. D'ici là, les idées sont bienvenues dans les [issues](https://github.com/fbellame/montreal-vice/issues).
+Le jeu est fait pour grandir : quartiers, détails, missions, gameplay. Tu peux déjà [ajouter un quartier](docs/quartiers.md#ajouter-un-quartier) avec une commande, et [écrire un pack](docs/packs.md) : mission, décor, intérieur ou gameplay, sans toucher au moteur. Un guide pour les IA qui contribuent arrive. D'ici là, les idées sont bienvenues dans les [issues](https://github.com/fbellame/montreal-vice/issues).
 
 ## Licence
 

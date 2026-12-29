@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:prive": "vite build --mode prive",
     "preview": "vite preview",
     "test": "node --test",
     "quartier": "node tools/quartier.mjs"

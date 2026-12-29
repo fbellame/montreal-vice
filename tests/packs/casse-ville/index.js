@@ -1,0 +1,1 @@
+export default {city(api){const o=api.place(['Avenue du Mont-Royal Est','Rue Fabre']);api.clear('trees',()=>true);api.tree({x:o.x,z:o.z,tint:0x123456});api.walls([o,{x:o.x+9,z:o.z}]);api.noParking(()=>true);api.tree({x:NaN,z:0})}}
