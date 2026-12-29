@@ -1,0 +1,32 @@
+[
+  {
+    "id": "fraises",
+    "nom": "Le dernier panier",
+    "contact": "Mado",
+    "lieu": ["Avenue Shamrock", "Avenue Casgrain"],
+    "paie": 350,
+    "intro": "J’ai vendu mon dernier panier de fraises pis j’ai laissé les clés de mon kiosque dedans. La cliente s’en va prendre l’autobus ! Va voir mon gars sur Shamrock, il l’a vue partir.",
+    "etapes": [
+      {
+        "type": "aller",
+        "lieu": ["Avenue Shamrock", "Rue Saint-Dominique"],
+        "aPied": true,
+        "texte": "Demande au livreur du P’tit Cageot où est passée la cliente",
+        "chrono": 38
+      },
+      {
+        "type": "aller",
+        "lieu": ["Avenue Casgrain", "Place du Marché-du-Nord"],
+        "aPied": true,
+        "texte": "Elle a tourné sur Casgrain ! Rattrape-la avant son autobus"
+      },
+      {
+        "type": "aller",
+        "lieu": ["Avenue Shamrock", "Avenue Casgrain"],
+        "aPied": true,
+        "texte": "Ramène les clés à Mado avant qu’elle appelle le serrurier"
+      }
+    ],
+    "fin": "Ça m’aurait coûté un bras, ce serrurier-là ! Tiens, je t’ai gardé des fraises. Le dernier panier ? C’est ce que je dis à tout le monde."
+  }
+]
