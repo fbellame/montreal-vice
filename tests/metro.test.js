@@ -1,9 +1,9 @@
 import test from 'node:test'
 import './seed.js'
 import assert from 'node:assert/strict'
-import {Game} from '../src/plateau/game.js'
-import {pushDisc,indoors,nearestRoad,metro as surveyed,dist} from '../src/plateau/city.js'
-import {stations,entrances,Metro,floorAt,at,train,trains,PERIOD,DECK,HALL,EDGE,SIDE,CARS,CAR,ends} from '../src/plateau/metro.js'
+import {Game} from '../src/jeu/game.js'
+import {pushDisc,indoors,nearestRoad,metro as surveyed,dist} from '../src/jeu/city.js'
+import {stations,entrances,Metro,floorAt,at,train,trains,PERIOD,DECK,HALL,EDGE,SIDE,CARS,CAR,ends} from '../src/jeu/metro.js'
 
 const idle={up:false,down:false,left:false,right:false,brake:false,turbo:false}
 const run=(g,seconds,k=idle)=>{for(let t=0;t<seconds;t+=1/60)g.update(1/60,typeof k==='function'?k():k)}

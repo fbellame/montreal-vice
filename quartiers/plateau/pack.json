@@ -1,0 +1,14 @@
+{
+  "id": "plateau",
+  "nom": "Le Plateau",
+  "secteurs": [
+    "Parc-Laurier",
+    "Lorimier",
+    "Parc-Lafontaine",
+    "Saint-Louis",
+    "Milton-Parc"
+  ],
+  "auteurs": ["fbellame"],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

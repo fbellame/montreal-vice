@@ -1,0 +1,82 @@
+// Open data behind the maps, downloaded once and kept in .cache/ (not in git).
+import {existsSync,mkdirSync,readFileSync,writeFileSync,createWriteStream,renameSync} from 'node:fs'
+import {Readable} from 'node:stream'
+import {pipeline} from 'node:stream/promises'
+import {createInterface} from 'node:readline'
+import {createReadStream} from 'node:fs'
+
+const CACHE=new URL('../.cache/',import.meta.url)
+const AGENT={'user-agent':'montreal-vice-map/1.0'}
+const CITY='https://donnees.montreal.ca/dataset/'
+const TREES=CITY+'b89fd27d-4b49-461b-8e54-fa2b34a628c4/resource/64e28fe6-ef37-437a-972d-d1d3f1f7d891/download/arbres-publics.csv'
+const OUTREMONT=CITY+'b89fd27d-4b49-461b-8e54-fa2b34a628c4/resource/05f06958-fa34-4c74-be23-2573074bfd6e/download/inventaire-arbre-outremont_2026-07-17.csv'
+const SECTORS=CITY+'f38c91a1-e33f-4475-a112-3b84b1c60c1e/resource/a80e611f-5336-4306-ba2a-fd657f0f00fa/download/quartierreferencehabitation.geojson'
+// Mirrors keep the same history: a date gives the same map from any of them.
+const SERVERS=['overpass-api.de','overpass.kumi.systems','overpass.private.coffee']
+const pause=ms=>new Promise(r=>setTimeout(r,ms))
+
+async function download(url,name){
+  const file=new URL(name,CACHE)
+  if(!existsSync(file)){
+    console.log('téléchargement :',name)
+    mkdirSync(CACHE,{recursive:true})
+    const r=await fetch(url,{headers:AGENT});if(!r.ok)throw Error(url+' : '+r.status)
+    const part=new URL(name+'.part',CACHE)
+    await pipeline(Readable.fromWeb(r.body),createWriteStream(part));renameSync(part,file)
+  }
+  return file
+}
+export const sectors=async()=>JSON.parse(readFileSync(await download(SECTORS,'secteurs.geojson'))).features
+
+// OpenStreetMap as it stood on the given date, by tiles: the public server
+// refuses large requests, and a tile fetched once also serves the neighbours.
+const STEP=.02
+const WANTED=['way[building]','relation[building]','way[highway]','node[highway~"^(traffic_signals|bus_stop)$"]','way[leisure]','relation[leisure]','way[landuse]','relation[landuse]','way[natural~"^(water|wood)$"]','relation[natural~"^(water|wood)$"]','node[shop]','node[amenity]','way[amenity]','relation[amenity]','way[railway=rail]']
+export async function osm(tileWanted,[south,west,north,east],date){
+  const found=new Map(),tiles=[],dir=new URL('osm-'+date.slice(0,10)+'/',CACHE);mkdirSync(dir,{recursive:true})
+  for(let i=Math.floor(south/STEP);i*STEP<north;i++)for(let j=Math.floor(west/STEP);j*STEP<east;j++){
+    const box=[i*STEP,j*STEP,(i+1)*STEP,(j+1)*STEP].map(v=>Number(v.toFixed(2)))
+    if(tileWanted(box))tiles.push({box,file:new URL(i+'_'+j+'.json',dir)})
+  }
+  const missing=tiles.filter(t=>!existsSync(t.file))
+  for(const [k,{box,file}] of missing.entries()){
+    const data='[out:json][timeout:80][date:"'+date+'"];('+WANTED.map(q=>q+'('+box.join()+');').join('')+');out body geom;'
+    for(let tries=0;;tries++){
+      let why
+      try{
+        const r=await fetch('https://'+SERVERS[tries%SERVERS.length]+'/api/interpreter',{method:'POST',headers:{...AGENT,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({data}),signal:AbortSignal.timeout(100000)}),text=await r.text()
+        const answer=r.ok&&text.startsWith('{')?JSON.parse(text):null
+        // An overloaded server answers with a remark and a truncated list.
+        if(answer&&!answer.remark&&answer.elements.length&&answer.osm3s.timestamp_osm_base>=date){writeFileSync(file,text);console.log('OSM',k+1+'/'+missing.length,answer.elements.length);break}
+        why=answer?.remark||(answer?'réponse vide ou trop ancienne':r.status)
+      }catch(e){why=e.message}
+      if(tries===8)throw Error('OpenStreetMap ne répond pas ('+why+'). Relance la commande : les tuiles déjà reçues sont gardées.')
+      await pause(1500*(tries+1))
+    }
+    await pause(1000)
+  }
+  for(const {file} of tiles)for(const e of JSON.parse(readFileSync(file)).elements)found.set(e.type+e.id,e)
+  // The same order whatever the tiles, so that two people get the same files.
+  return [...found.values()].sort((a,b)=>a.type<b.type?-1:a.type>b.type?1:a.id-b.id)
+}
+
+// Public trees: [latitude, longitude, trunk diameter, Latin name].
+export async function trees([south,west,north,east]){
+  const list=[]
+  for(const file of [await download(TREES,'arbres.csv'),await download(OUTREMONT,'arbres-outremont.csv')]){
+    let head=null
+    for await(const line of createInterface({input:createReadStream(file)})){
+      const cells=split(line)
+      if(!head){head=cells.map(c=>c.replace('\ufeff','').toLowerCase());continue}
+      const get=k=>cells[head.indexOf(k)],lat=Number(get('latitude')),lon=Number(get('longitude'))
+      if(lat>south&&lat<north&&lon>west&&lon<east)list.push([lat,lon,Number(get('dhp'))||0,get('essence_latin')||''])
+    }
+    if(!['latitude','longitude','dhp'].every(k=>head.includes(k)))throw Error('Colonnes inattendues : '+head)
+  }
+  return list
+}
+function split(line){
+  const r=[];let s='',quoted=false
+  for(const c of line)if(c==='"')quoted=!quoted;else if(c===','&&!quoted){r.push(s);s=''}else s+=c
+  r.push(s);return r
+}

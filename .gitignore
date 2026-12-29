@@ -4,3 +4,4 @@ output/
 prive/
 packs.local.json
 .DS_Store
+.cache/

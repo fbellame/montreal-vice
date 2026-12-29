@@ -1,0 +1,10 @@
+{
+  "id": "mile-end",
+  "nom": "Mile End",
+  "secteurs": [
+    "Mile End"
+  ],
+  "auteurs": ["fbellame"],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

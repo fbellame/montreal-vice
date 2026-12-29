@@ -1,10 +1,10 @@
 import test from 'node:test'
 import './seed.js'
 import assert from 'node:assert/strict'
-import {Game,specs,parking} from '../src/plateau/game.js'
-import {along,roads,beyond,corner as junction,dist,nodes} from '../src/plateau/city.js'
-import {onStreet,usable,corner,across,shelter} from '../src/plateau/sidewalks.js'
-import {missions} from '../src/plateau/missions.js'
+import {Game,specs,parking} from '../src/jeu/game.js'
+import {along,roads,beyond,corner as junction,dist,nodes} from '../src/jeu/city.js'
+import {onStreet,usable,corner,across,shelter} from '../src/jeu/sidewalks.js'
+import {missions} from '../src/jeu/missions.js'
 
 const idle={up:false,down:false,left:false,right:false,brake:false,turbo:false}
 const places=[['Rue Saint-Denis','Avenue du Mont-Royal Est'],['Rue Sherbrooke Est','Rue Saint-Hubert'],['Boulevard Saint-Joseph Est','Rue de Brébeuf'],['Rue Marie-Anne Est','Rue Garnier']]
@@ -56,9 +56,9 @@ test('nobody steps out in front of a car, and lights are obeyed',()=>{
 })
 test('someone left in the roadway or running away gets back to the sidewalk',()=>{
   const g=new Game();g.population={traffic:0,peds:0};g.peds=[];g.traffic=[]
-  let n=0,stuck=0
+  const streets=roads.filter(r=>r.cls<5&&r.length>=30&&!beyond(r.p[0].x,r.p[0].z));let n=0,stuck=0
   for(let i=0;i<400;i++){
-    const r=roads[(i*131)%roads.length];if(r.cls>4||r.length<30||beyond(r.p[0].x,r.p[0].z))continue
+    const r=streets[(i*131)%streets.length]
     const q=along(r,r.length/2,1,r.width/4),p=g.addPed(q.x,q.z,{flee:9,base:0});if(!shelter(p))continue
     for(let t=0;t<14;t+=1/30){g.clock+=1/30;g.stroll(p,1/30)}
     n++;if(onStreet(p.x,p.z,p.base,-.35)&&!p.over)stuck++;g.remove(p)

@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "quartier": "node tools/quartier.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",
@@ -22,5 +23,11 @@
   "license": "MIT-0",
   "engines": {
     "node": ">=22"
+  },
+  "imports": {
+    "#quartiers": {
+      "node": "./src/jeu/disk.js",
+      "default": "./src/jeu/bundle.js"
+    }
   }
 }

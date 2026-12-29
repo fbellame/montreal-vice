@@ -1,10 +1,10 @@
 import test from 'node:test'
 import './seed.js'
 import assert from 'node:assert/strict'
-import {stations} from '../src/plateau/gas.js'
-import {Game} from '../src/plateau/game.js'
-import {beyond,LIMIT,indoors,dist,nearestRoad,pushDisc,posts,trees,clamp,buildings,route} from '../src/plateau/city.js'
-import {onStreet} from '../src/plateau/sidewalks.js'
+import {stations} from '../src/jeu/gas.js'
+import {Game} from '../src/jeu/game.js'
+import {beyond,LIMIT,indoors,dist,nearestRoad,pushDisc,posts,trees,clamp,buildings,route} from '../src/jeu/city.js'
+import {onStreet} from '../src/jeu/sidewalks.js'
 
 test('nine stations stand clear of walls, streets and trees',()=>{
   assert.equal(stations.length,9)

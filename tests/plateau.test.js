@@ -1,12 +1,12 @@
 import test from 'node:test'
 import './seed.js'
 import assert from 'node:assert/strict'
-import * as city from '../src/plateau/city.js'
-import {Game,missions,treasures,specs} from '../src/plateau/game.js'
-import {passes,level,roadLevel,onPass} from '../src/plateau/levels.js'
-import {rails} from '../src/plateau/saint-denis.js'
-import {markings,separators} from '../src/plateau/cycling.js'
-import {measure,route,dist,indoors,beyond,nearestRoad,bearing,delta,LIMIT} from '../src/plateau/city.js'
+import * as city from '../src/jeu/city.js'
+import {Game,missions,treasures,specs} from '../src/jeu/game.js'
+import {passes,level,roadLevel,onPass} from '../src/jeu/levels.js'
+import {rails} from '../src/jeu/saint-denis.js'
+import {markings,separators} from '../src/jeu/cycling.js'
+import {measure,route,dist,indoors,beyond,nearestRoad,bearing,delta,LIMIT} from '../src/jeu/city.js'
 
 const idle={up:false,down:false,left:false,right:false,brake:false,turbo:false}
 const run=(g,seconds,k=idle)=>{for(let t=0;t<seconds;t+=1/60)g.update(1/60,typeof k==='function'?k():k)}
@@ -28,7 +28,7 @@ test('every mission place is reachable inside the borough',()=>{
     const l=measure(route(from,p)),d=dist(from,p)
     assert.ok(l>=d-1&&l<d*2.2+250,m.id+' '+p.name+' '+l+' / '+d)
   }
-  assert.equal(treasures.length,30)
+  assert.equal(treasures.length,city.quartiers.length*10)
 })
 test('directions follow streets without cutting through houses',()=>{
   const line=route(city.corner('Avenue du Parc','Avenue du Mont-Royal Ouest'),city.corner('Rue Rachel Est','Avenue Papineau'))
@@ -92,7 +92,7 @@ test('snapshot of every vehicle style is drivable',()=>{
 })
 
 test('every street under or over the railway is clear from end to end',()=>{
-  const named=passes.filter(P=>!P.rail);assert.equal(named.length,10)
+  const named=passes.filter(P=>!P.rail);assert.equal(named.length,12)
   for(const P of named)for(const road of P.roads.filter(r=>r.one)){
     const g=quiet(),c=g.car
     // Enter at the start of this carriageway's strip and follow it to the end.

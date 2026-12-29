@@ -1,0 +1,10 @@
+{
+  "way/1219284240": {"modele": "gaspe", "etages": 11},
+  "way/222716116": {"modele": "viateur", "etages": 8},
+  "way/172575402": {"modele": "casgrain", "etages": 12},
+  "way/150156489": {"modele": "north", "etages": 9},
+  "way/143422993": {"retirer": true},
+  "way/351295197": {"type": 1, "etages": 1, "coins": [0, 1, 2, 3], "facade": 3},
+  "way/233740287": {"type": 1, "etages": 1, "facade": 4},
+  "way/233740288": {"type": 1, "etages": 1, "coins": [0, 1, 15, 16], "facade": 1}
+}

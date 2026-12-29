@@ -1,0 +1,12 @@
+{
+  "id": "petite-patrie",
+  "nom": "La Petite-Patrie",
+  "secteurs": [
+    "Saint-Édouard",
+    "Père-Marquette",
+    "Louis-Hébert"
+  ],
+  "auteurs": ["fbellame"],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

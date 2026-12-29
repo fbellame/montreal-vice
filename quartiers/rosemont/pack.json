@@ -1,0 +1,13 @@
+{
+  "id": "rosemont",
+  "nom": "Rosemont",
+  "secteurs": [
+    "Vieux-Rosemont",
+    "Étienne Desmarteaux",
+    "Petite-Côte",
+    "Marie-Victorin"
+  ],
+  "auteurs": ["fbellame"],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}
