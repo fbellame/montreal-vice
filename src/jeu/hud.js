@@ -76,6 +76,18 @@ function rail(ctx,w){ctx.lineCap='butt';ctx.strokeStyle='#17140f';ctx.lineWidth=
 const orangePath=new Path2D();line(orangePath,orange.filter(q=>beyond(q.x,q.z)<60))
 function subway(ctx,w){ctx.strokeStyle='#f0852d';ctx.lineWidth=w;ctx.globalAlpha=.75;ctx.stroke(orangePath);ctx.globalAlpha=1}
 export const camera={x:0,z:0,s:.5}
+// Districts on the map: a tint each, their limits, and their name from afar.
+const TINTS=['#ffc62e','#7fd8ca','#e9a08f','#b9a3e3','#9fd07a','#8fb8ea']
+const regions=quartiers.map((q,i)=>{
+  const shape=new Path2D();let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9
+  for(const {p,box:[a,b,c,d]} of q.rings){line(shape,p);shape.closePath();x0=Math.min(x0,a);z0=Math.min(z0,b);x1=Math.max(x1,c);z1=Math.max(z1,d)}
+  return {name:q.nom,tint:TINTS[i%TINTS.length],shape,x0,z0,x1,z1,x:(x0+x1)/2,z:(z0+z1)/2}
+})
+const whole=['x0','z0','x1','z1'].map((k,i)=>Math[i<2?'min':'max'](...regions.map(r=>r[k])))
+// The scale that shows every district at once.
+const fit=()=>{const b=el('map').getBoundingClientRect();return Math.min(b.width/(whole[2]-whole[0]),b.height/(whole[3]-whole[1]))*.92}
+export const widest=()=>Math.min(.16,fit()*.8)
+export function showCity(){camera.x=(whole[0]+whole[2])/2;camera.z=(whole[1]+whole[3])/2;camera.s=fit()}
 export function atlas(g){
   const c=el('map'),b=c.getBoundingClientRect(),k=Math.min(2,devicePixelRatio)
   if(c.width!==Math.round(b.width*k)||c.height!==Math.round(b.height*k)){c.width=Math.round(b.width*k);c.height=Math.round(b.height*k)}
@@ -83,6 +95,8 @@ export function atlas(g){
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#1f1c1b';ctx.fillRect(0,0,W,H)
   ctx.setTransform(s,0,0,s,W/2-camera.x*s,H/2-camera.z*s);ctx.lineCap=ctx.lineJoin='round'
   ctx.fillStyle=ink.land;ctx.fill(zone);for(const a of green)fill(ctx,a)
+  const far=camera.s<.36
+  if(far)for(const r of regions){ctx.globalAlpha=.2;ctx.fillStyle=r.tint;ctx.fill(r.shape)}ctx.globalAlpha=1
   if(camera.s>1.1){const w=W/2/s,h=H/2/s;ctx.fillStyle=ink.house;ctx.beginPath();buildings.forEach(o=>{const q=o.box??=box(o.p);if(q[2]<camera.x-w||q[0]>camera.x+w||q[3]<camera.z-h||q[1]>camera.z+h)return;line(ctx,o.p);ctx.closePath()});ctx.fill()}
   if(camera.s>.7){ctx.strokeStyle=ink.alley;ctx.lineWidth=Math.max(3,1.2/s);ctx.stroke(paths.alley)}
   ctx.strokeStyle=ink.street;ctx.lineWidth=Math.max(6,1.6/s);ctx.stroke(paths.street)
@@ -90,19 +104,25 @@ export function atlas(g){
   if(camera.s>.3)velo(ctx,Math.max(1.6,1.7*k/s))
   rail(ctx,Math.max(2.4,1.5*k/s))
   subway(ctx,Math.max(4,3*k/s))
+  for(const r of regions){ctx.globalAlpha=far?.9:.45;ctx.strokeStyle=r.tint;ctx.lineWidth=(far?2:1.5)/s*k;ctx.stroke(r.shape)}ctx.globalAlpha=1
   ctx.strokeStyle='#ff6a4588';ctx.lineWidth=2.5/s*k;ctx.setLineDash([14/s,9/s]);ctx.stroke(edge);ctx.setLineDash([])
   if(g.path&&g.target){ctx.strokeStyle=ink.route;ctx.lineWidth=Math.max(7,5*k/s);ctx.beginPath();line(ctx,g.path);ctx.stroke()}
   ctx.setTransform(1,0,0,1,0,0)
   const used=[],size=12.5*k;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round'
+  if(far)for(const r of regions){
+    const x=X(r.x),y=Y(r.z),big=Math.min(34,Math.max(17,(r.x1-r.x0)*camera.s*.13))*k
+    ctx.font='700 '+big+'px "Barlow Condensed"';const w=ctx.measureText(r.name).width
+    used.push({x,y,a:w/2+6*k,h:big*.7});ctx.strokeStyle='#1f1c1b';ctx.lineWidth=6*k;ctx.strokeText(r.name,x,y);ctx.fillStyle=r.tint;ctx.fillText(r.name,x,y)
+  }
   for(const l of labels){
-    if(l.cls>3&&camera.s<.85||l.cls>2&&camera.s<.42)continue
+    if(l.cls>3&&camera.s<.85||l.cls>2&&camera.s<.42||camera.s<.2)continue
     const x=X(l.x),y=Y(l.z);if(x<0||y<0||x>W||y>H)continue
     ctx.font=(l.cls<4?'700 ':'500 ')+size+'px "Barlow Condensed"';const w=ctx.measureText(l.name).width
     const a=Math.abs(Math.cos(l.t))*w/2+size*.7,h=Math.abs(Math.sin(l.t))*w/2+size*.7
     if(used.some(q=>Math.abs(q.x-x)<q.a+a&&Math.abs(q.y-y)<q.h+h||q.name===l.name&&Math.hypot(q.x-x,q.y-y)<430*k))continue
     used.push({x,y,a,h,name:l.name});ctx.save();ctx.translate(x,y);ctx.rotate(l.t);ctx.strokeStyle='#1f1c1b';ctx.lineWidth=4*k;ctx.strokeText(l.name,0,0);ctx.fillStyle='#f4ead8';ctx.fillText(l.name,0,0);ctx.restore()
   }
-  for(const o of points(g,camera.s>.9))pin(ctx,X(o.x),Y(o.z),10*k,o.color,o.label)
+  for(const o of points(g,camera.s>.9))if(!far||o.label!=='E')pin(ctx,X(o.x),Y(o.z),10*k,o.color,o.label)
   if(g.destination)pin(ctx,X(g.destination.x),Y(g.destination.z),8*k,ink.route)
   if(g.jobs.target)pin(ctx,X(g.jobs.target.x),Y(g.jobs.target.z),8*k,ink.route)
   arrow(ctx,X(g.player.x),Y(g.player.z),g.player.a,11*k)

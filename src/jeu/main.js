@@ -10,7 +10,7 @@ import {Game,missions,paints,treasures,short,dist} from './game.js'
 import {streetNames,crossings,nearestRoad,quartiers,tend,work,ready} from './city.js'
 import {start} from './missions.js'
 import {wake,sound,toggle,fx} from '../audio.js'
-import {el,update,radar,atlas,camera,mapPoint,pinTarget} from './hud.js'
+import {el,update,radar,atlas,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
 import {view} from './view.js'
 
 // Fonts are a nicety: never hold the game up for them.
@@ -109,13 +109,13 @@ const stations=['Silence','Radio Ruelle','La Main 88']
 function toggleMenu(){
   if(open==='title')return
   open=open==='menu'?null:'menu';keys.clear();el('menu').hidden=open!=='menu'
-  if(open){camera.x=game.player.x;camera.z=game.player.z;camera.s=.62;panel();atlas(game);el('legend').textContent='Clique pour tracer un itinéraire · molette pour zoomer · glisse pour déplacer'}
+  if(open){showCity();panel();atlas(game);el('legend').textContent='Clique pour tracer un itinéraire · molette pour zoomer · glisse pour déplacer'}
   else document.activeElement?.blur()
 }
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;panel()}
 el('continue').onclick=el('radar-button').onclick=toggleMenu
-const zoom=(k,e)=>{const b=e&&mapPoint(e);camera.s=Math.max(.16,Math.min(5,camera.s*k));if(b){const c=mapPoint(e);camera.x+=b.x-c.x;camera.z+=b.z-c.z}atlas(game)}
-el('zoom-in').onclick=()=>zoom(1.5);el('zoom-out').onclick=()=>zoom(1/1.5);el('center').onclick=()=>{camera.x=game.player.x;camera.z=game.player.z;atlas(game)}
+const zoom=(k,e)=>{const b=e&&mapPoint(e);camera.s=Math.max(widest(),Math.min(5,camera.s*k));if(b){const c=mapPoint(e);camera.x+=b.x-c.x;camera.z+=b.z-c.z}atlas(game)}
+el('zoom-in').onclick=()=>zoom(1.5);el('zoom-out').onclick=()=>zoom(1/1.5);el('center').onclick=()=>{camera.x=game.player.x;camera.z=game.player.z;camera.s=Math.max(camera.s,.62);atlas(game)};el('city').onclick=()=>{showCity();atlas(game)}
 el('map').addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0016),e)},{passive:false})
 let pan=null
 el('map').onpointerdown=e=>{el('map').setPointerCapture(e.pointerId);pan={x:e.clientX,y:e.clientY,cx:camera.x,cz:camera.z,far:0}}
