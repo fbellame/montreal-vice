@@ -1,9 +1,7 @@
 {
   "id": "base",
   "nom": "Histoire principale",
-  "auteurs": [
-    "fbellame"
-  ],
+  "auteurs": [{ "github": "fbellame", "modele": "claude-opus-5-6" }],
   "licence": "MIT-0",
   "version": "1.0.0",
   "api": 1

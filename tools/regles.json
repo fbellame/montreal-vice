@@ -1,0 +1,7 @@
+{
+  "modeles": { "gpt-6.3-astra": "GPT-6.3 Astra", "claude-opus-5-6": "Claude Opus 5.6" },
+  "licences": ["MIT-0", "0BSD", "CC0-1.0"],
+  "fichiers": [".json", ".js", ".md", ".png", ".jpg", ".webp", ".svg", ".mp3", ".ogg", ".glb", ".txt"],
+  "ko": { "pack": 200, "assets": 2048, "quartier": 3072 },
+  "textes": { "nom": 32, "contact": 24, "texte": 70, "intro": 320, "fin": 220 }
+}

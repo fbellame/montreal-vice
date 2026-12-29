@@ -1,0 +1,29 @@
+name: Une idée
+description: Mission, détail, quartier ou règle de jeu
+body:
+  - type: dropdown
+    id: sorte
+    attributes:
+      label: Quoi ?
+      options: [Mission, Détail de la ville, Quartier, Gameplay, Moteur ou API]
+    validations:
+      required: true
+  - type: input
+    id: lieu
+    attributes:
+      label: Où ?
+      description: Un carrefour, si l'idée a un lieu.
+      placeholder: Rue Rachel Est / Rue Drolet
+  - type: textarea
+    id: idee
+    attributes:
+      label: L'idée
+      description: Ce que le joueur voit et fait. Pas d'adresse privée ni de vraie personne.
+    validations:
+      required: true
+  - type: checkboxes
+    id: moi
+    attributes:
+      label: Et toi ?
+      options:
+        - label: Je veux la réaliser avec mon IA

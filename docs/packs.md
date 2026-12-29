@@ -1,5 +1,7 @@
 # Les packs
 
+`npm run nouveau -- mon-id mission` crée un pack à partir d'un exemple qui marche : `mission`, `decor`, `interieur`, `facade` ou `gameplay`.
+
 Un pack ajoute quelque chose au jeu sans toucher au moteur : des missions, du décor, un intérieur, une façade, une règle de jeu. C'est un dossier dans `packs/`. Un seul fichier est obligatoire, `pack.json` ; les autres s'ajoutent au besoin.
 
 ```
@@ -20,7 +22,7 @@ Un quartier peut porter les mêmes fichiers à côté de sa carte. Pour ajouter 
 {
   "id": "cafe-duluth",
   "nom": "Le café de Duluth",
-  "auteurs": [{ "github": "ton-pseudo", "modele": "Claude Opus 5.6" }],
+  "auteurs": [{ "github": "ton-pseudo", "modele": "claude-opus-5-6" }],
   "licence": "MIT-0",
   "version": "1.0.0",
   "api": 1,
@@ -28,6 +30,10 @@ Un quartier peut porter les mêmes fichiers à côté de sa carte. Pour ajouter 
   "besoins": []
 }
 ```
+
+- `auteurs` : `modele` vaut `gpt-6.3-astra` ou `claude-opus-5-6`.
+- `licence` : `MIT-0`, `0BSD` ou `CC0-1.0`.
+- `sources` : l'origine de chaque fichier d'`assets/`, `{ "assets/photo.jpg": "original" }` ou `{ "auteur": …, "licence": …, "url": … }`.
 
 - `id` : le nom du dossier.
 - `zone` : un lieu du quartier où le pack agit. Obligatoire pour `city`, `ground`, `overlay` et `scene`.
@@ -144,7 +150,7 @@ export default {
 
 - Les sols : `grass`, `wood`, `dirt`, `asphalt`, `concrete`, `brick`, `water`, `paint`.
 - `scene` reçoit `THREE`, `scene`, `Boxes`, `plate` (panneaux dessinés), `surface` (matériaux qui suivent la nuit et la neige) et `env`. La fonction rendue reçoit `{dt, clock, hour, player, walker, interior}`.
-- `facades` habille des bâtiments. `retouches.json` dit lesquels : `"way/123": { "modele": "cafe-duluth/brique" }`. `wall` rend des tronçons `[de, à, variante, couleur]` ; `glsl` les dessine, `mansard` et `details` ajoutent du volume. Le GLSL se compile avec celui de toute la ville : une erreur y efface les murs de tout le monde, alors regarde la console.
+- `facades` habille des bâtiments. `retouches.json` dit lesquels : `"way/123": { "modele": "cafe-duluth/brique" }`. `wall` rend des tronçons `[de, à, variante, couleur]` ; `glsl` les dessine, `mansard` et `details` ajoutent du volume. Le GLSL se compile avec celui de toute la ville : une erreur y efface les murs de tout le monde, mais `npm run image` la trouve.
 
 ## Quand un pack se trompe
 
@@ -167,6 +173,14 @@ Un pack peut rester sur ton ordinateur et utiliser la même API. Crée `packs.lo
 | `npm run build` | **Jamais** : c'est ce qui va en ligne |
 
 Un pack privé peut choisir le départ de la partie : `"depart": ["Rue A", "Rue B"]` dans `pack.json`.
+
+## Contrôler
+
+`npm run check -- mon-id` lit les fichiers, installe le pack dans la ville et joue ses missions avec un pilote automatique. Il refuse, entre autres, un carrefour qui n'existe pas, un chrono trop court, un objet sur une chaussée, un accès au réseau ou un import de `src/`. Il cherche des erreurs ; il ne protège pas contre un pack malveillant.
+
+`npm run image -- mon-id` ouvre le jeu dans Chrome, photographie le pack sous quatre angles et signale les erreurs d'affichage. Pour choisir le point de vue : `npm run image -- mon-id 120,-340,1.57`.
+
+Limites : 200 Ko par pack, 2 Mo avec `assets/`, 3 Mo pour un quartier. Les règles sont dans `tools/regles.json`.
 
 ## Tester
 

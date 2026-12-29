@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 import * as city from '../src/jeu/city.js'
 import {Game,missions,treasures,specs} from '../src/jeu/game.js'
 import {passes,level,roadLevel,onPass} from '../src/jeu/levels.js'
+import {idle,pilot,play} from '../tools/pilote.mjs'
 import {rails} from '../src/jeu/saint-denis.js'
 import {markings,separators} from '../src/jeu/cycling.js'
 import {measure,route,dist,indoors,beyond,nearestRoad,bearing,delta,LIMIT} from '../src/jeu/city.js'
 
-const idle={up:false,down:false,left:false,right:false,brake:false,turbo:false}
 const run=(g,seconds,k=idle)=>{for(let t=0;t<seconds;t+=1/60)g.update(1/60,typeof k==='function'?k():k)}
 const quiet=()=>{const g=new Game();g.population={traffic:0,peds:0};g.traffic=[];g.peds=[];return g}
 
@@ -169,42 +169,8 @@ test('modelled buildings stand where they should, once each',()=>{
   near('school',93,-1036);near('audi',174,-929);near('garage',182,-1034);near('market',181,-833)
   assert.ok(city.buildings.every(b=>b.signs.every(s=>s.name)));assert.ok(city.buildings.reduce((n,b)=>n+b.signs.length,0)>1500)
 })
-// A simple driver: follow the GPS, brake for bends. Used to prove that every
-// mission can actually be finished within its time limit.
-export function pilot(g){
-  const p=g.player,k={...idle}
-  if(g.jobs.hold>0)return k
-  const t=g.target;if(!t)return k
-  const line=route(p,t).slice(1);let s=0,aim=line.at(-1),q=p
-  const reach=7+Math.abs(p.speed)*.42
-  for(const o of line){s+=dist(q,o);q=o;if(s>reach){aim=o;const over=s-reach,b=o,i=line.indexOf(o),a=i?line[i-1]:p,l=dist(a,b)||1;aim={x:b.x-(b.x-a.x)*over/l,z:b.z-(b.z-a.z)*over/l};break}}
-  const off=delta(bearing(p,aim),p.a),d=dist(p,t)
-  k.left=off<-.05;k.right=off>.05
-  if(!g.car){k.up=Math.abs(off)<1;k.turbo=true;return k}
-  const last=g.jobs.taxi||g.jobs.current?.foot,limit=Math.abs(off)>.5?8:Math.abs(off)>.2?14:last&&d<30?Math.max(0,d*.45-2):g.jobs.current?.type==='chase'?31:26
-  k.up=p.speed<limit;k.down=p.speed>limit+2
-  const stuck=p.moved<.8&&!(last&&d<7)?(g.jam=(g.jam||0)+1):(g.jam=0);if(stuck>90)g.back=50
-  if(g.back>0){g.back--;k.up=false;k.down=true;[k.left,k.right]=[k.right,k.left]}
-  return k
-}
 for(const m of missions)test('mission « '+m.name+' » can be completed',()=>{
-  const g=new Game();g.population={traffic:14,peds:8}
-  g.begin(m.place);g.jobs.done=missions.slice(0,missions.indexOf(m)).map(o=>o.id)
-  g.jobs.begin(m)
-  let step=0,keys=idle
-  for(let t=0;t<420&&g.jobs.active;t+=1/60){
-    const s=g.jobs.current
-    // The escape itself is covered above; here we only check the job's flow.
-    if(s.type==='escape')g.clearHeat()
-    if(g.heat)g.clearHeat()
-    if(g.car&&g.car.health<60)g.car.health=100
-    g.health=100
-    if(s.foot&&g.car&&dist(g.player,s.at)<9&&Math.abs(g.car.speed)<8)g.leave()
-    if(!s.foot&&!g.car){g.car=g.summon()}
-    if(s.type==='chase'&&dist(g.player,g.target)<30&&step%90===0)g.fire()
-    if(step++%5===0)keys=pilot(g)
-    g.update(1/60,keys)
-  }
+  const {game:g}=play(m,{before:missions.slice(0,missions.indexOf(m)).map(o=>o.id)})
   assert.equal(g.jobs.active,null,'encore à l’étape '+g.jobs.step+' '+g.jobs.text)
   assert.equal(g.jobs.result.won,true,g.jobs.result.text)
   assert.ok(g.jobs.done.includes(m.id))

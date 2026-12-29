@@ -9,7 +9,11 @@
     "build:prive": "vite build --mode prive",
     "preview": "vite preview",
     "test": "node --test",
-    "quartier": "node tools/quartier.mjs"
+    "quartier": "node tools/quartier.mjs",
+    "nouveau": "node tools/nouveau.mjs",
+    "lieux": "node tools/lieux.mjs",
+    "check": "node tools/check.mjs",
+    "image": "node tools/image.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",
@@ -19,6 +23,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "playwright-core": "1.66.1",
     "vite": "^8.4.3"
   },
   "license": "MIT-0",

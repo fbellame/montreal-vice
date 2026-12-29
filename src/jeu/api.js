@@ -26,10 +26,10 @@ const finite=(what,...v)=>{if(!v.every(Number.isFinite))throw Error(what+' : pos
 function furnishing(p,q,undo){
   const own={pack:p,spaces:[],tests:[]};kerbside.set(p,own);undo.push(()=>kerbside.delete(p))
   const put=(list,o)=>{list.push(o);undo.push(()=>list.splice(list.indexOf(o),1));return o}
-  const post=(x,z,r,kind,extra)=>{const o=city.post(x,z,r,kind,{q,...extra});undo.push(()=>posts.remove(e=>e===o,x,z));return o}
+  const post=(x,z,r,kind,extra)=>{const o=city.post(x,z,r,kind,{q,pack:p.id,...extra});undo.push(()=>posts.remove(e=>e===o,x,z));return o}
   const wall=(a,b,{height=4,opaque=false}={})=>{
     finite('mur',a.x,a.z,b.x,b.z,height);const l=dist(a,b);if(l<.05)return
-    const w={q,x:a.x,z:a.z,dx:(b.x-a.x)/l,dz:(b.z-a.z)/l,l,thin:true,lo:-1,hi:height,opaque}
+    const w={q,pack:p.id,x:a.x,z:a.z,dx:(b.x-a.x)/l,dz:(b.z-a.z)/l,l,thin:true,lo:-1,hi:height,opaque}
     walls.add(w,Math.min(a.x,b.x)-PAD,Math.min(a.z,b.z)-PAD,Math.max(a.x,b.x)+PAD,Math.max(a.z,b.z)+PAD)
     undo.push(()=>{for(const [k,c] of walls.cells)if(c.includes(w))walls.cells.set(k,c.filter(e=>e!==w))})
   }

@@ -1,0 +1,13 @@
+{
+  "id": "mon-pack",
+  "nom": "Mon pack",
+  "auteurs": [
+    {
+      "github": "TON-PSEUDO",
+      "modele": "MODELE"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "1.0.0",
+  "api": 1
+}

@@ -1,0 +1,20 @@
+{
+  "id": "mon-pack",
+  "nom": "Mon pack",
+  "auteurs": [
+    {
+      "github": "TON-PSEUDO",
+      "modele": "MODELE"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "1.0.0",
+  "api": 1,
+  "zone": {
+    "lieu": {
+      "x": 1799.3,
+      "z": 187.8,
+      "nom": "Le parc près de Fullum"
+    }
+  }
+}
