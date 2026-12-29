@@ -172,6 +172,8 @@ Un pack peut rester sur ton ordinateur et utiliser la même API. Crée `packs.lo
 | `npm run build:prive` | Oui : un seul fichier, `prive/montreal-vice-prive.html`, lui aussi ignoré par git |
 | `npm run build` | **Jamais** : c'est ce qui va en ligne |
 
+Avec `npm run dev`, le menu M offre aussi « Sauter là » à côté de chaque mission : tu arrives tout de suite devant le contact.
+
 Un pack privé peut choisir le départ de la partie : `"depart": ["Rue A", "Rue B"]` dans `pack.json`.
 
 ## Contrôler

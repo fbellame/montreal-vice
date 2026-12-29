@@ -11,6 +11,7 @@ import {streetNames,crossings,nearestRoad,nodes,quartiers,tend,work,ready} from 
 import {start,corners} from './missions.js'
 import {packs,prive,refused,turn,onFail} from './packs.js'
 import {wake,sound,toggle,fx} from '../audio.js'
+import {metres} from './gps.js'
 import {el,update,radar,atlas,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
 import {view} from './view.js'
 
@@ -44,11 +45,12 @@ if(saved&&num(saved.cash)&&Array.isArray(saved.done)&&num(saved.home?.x+1e5)&&nu
 let written=''
 function save(){
   if(open==='title')return
-  const {cash,home,owned,paint,season,sky,radio,ammo,hour,density}=game,data=JSON.stringify({density,cash,home,owned,paint,season,sky,radio,ammo,hour:Math.round(hour*100)/100,done:game.jobs.done,memory:game.memory,found:[...game.found]})
+  const {cash,home,owned,paint,season,sky,radio,ammo,hour,density}=game,data=JSON.stringify({density,cash,home,owned,paint,season,sky,radio,ammo,hour:Math.round(hour*100)/100,suivi:game.destination?.mission?.id,done:game.jobs.done,memory:game.memory,found:[...game.found]})
   if(data!==written)try{localStorage.setItem(KEY,data);written=data}catch{}
 }
 setInterval(save,2500);addEventListener('pagehide',save)
 if(saved)game.begin(game.home)
+if(saved?.suivi)game.follow(game.jobs.available.find(m=>m.id===saved.suivi)||null)
 const draw=view(game),canvas=document.querySelector('body>canvas')
 
 // ——— Title screen
@@ -71,14 +73,21 @@ onFail(p=>game.message('Pack « '+p.nom+' » désactivé : il est en panne','war
 const button=(label,run,cls='')=>{const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=()=>{run();panel();atlas(game)};return b}
 const row=(title,note,...actions)=>{const d=document.createElement('div');d.className='row';const t=document.createElement('div'),s=document.createElement('strong'),q=document.createElement('p');s.textContent=title;q.textContent=note;t.append(s,q);d.append(t,...actions);return d}
 const buy=(price,run)=>()=>{if(game.cash<price){game.message('Il te manque '+(price-game.cash)+' $','warn');return}game.cash-=price;run();game.message('Installé   −'+price+' $','win')}
+const lead=m=>()=>{game.follow(m);refreshPath();toggleMenu();game.message('GPS : '+m.contact+' · '+m.name)}
 const guide=p=>()=>{if(!game.setDestination(p))game.message('Hors de la ville jouable','warn');else toggleMenu()}
 function panel(){
   for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===tab)
   const box=el('panel'),j=game.jobs;box.replaceChildren()
   if(tab==='jobs'){
     if(j.active)box.append(row(j.active.name,j.text,button('Abandonner',()=>j.finish(false,'Tu as laissé tomber.'))))
-    if(game.destination&&!j.active)box.append(row('Itinéraire',game.destination.name||'Ruelle',button('Effacer',()=>game.setDestination(null)),button('En faire ma planque',()=>{game.setHome(game.destination);game.setDestination(null);game.message('Nouvelle planque : '+game.home.name,'win')})))
-    j.all.forEach((m,i)=>{const free=j.open(m);box.append(row((j.done.includes(m.id)?'✓ ':'')+(free?m.name:'Mission '+(i+1)),free?m.contact+' · '+m.place.name:'Termine d’abord : '+m.needs.filter(id=>!j.done.includes(id)).map(id=>{const o=missions.find(o=>o.id===id);return o?j.open(o)?o.name:'la mission précédente':'une mission d’un pack absent'}).join(', '),...(free&&!j.active?[button('Y aller',guide(m.place))]:[])))})
+    if(game.destination&&!j.active)box.append(row('GPS',(m=>m?m.contact+' · '+m.name:game.destination.name||'Ruelle')(game.destination.mission),button('Arrêter',()=>game.setDestination(null)),...game.destination.mission?[]:[button('En faire ma planque',()=>{game.setHome(game.destination);game.setDestination(null);game.message('Nouvelle planque : '+game.home.name,'win')})]))
+    // What can be done now, closest first; then what is done; then what waits.
+    const near=(a,b)=>dist(a.place,game.player)-dist(b.place,game.player),over=m=>j.done.includes(m.id)
+    for(const m of [...j.todo(game.player),...j.available.filter(over).sort(near)])box.append(row((over(m)?'✓ ':'')+m.name,m.contact+' · '+m.place.name+' · '+metres(dist(m.place,game.player)),...(j.active?[]:[
+      // For those who test a pack: be there at once.
+      ...(import.meta.env.DEV?[button('Sauter là',()=>{game.follow(m);game.begin(m.place);toggleMenu()})]:[]),
+      game.destination?.mission===m?button('GPS actif',()=>toggleMenu(),'on'):button('Y aller',lead(m))])))
+    for(const m of j.all.filter(m=>!j.open(m)))box.append(row('🔒 Mission à débloquer','Termine d’abord : '+m.needs.filter(id=>!j.done.includes(id)).map(id=>{const o=missions.find(o=>o.id===id);return o?j.open(o)?o.name:'la mission précédente':'une mission d’un pack absent'}).join(', ')))
     box.append(row('Taxi','Prends des clients avec T, dans n’importe quel char.',...(j.active?[]:[button(j.taxi?'Arrêter':'Commencer',()=>{const was=j.taxi;j.toggleTaxi();if(!was&&j.taxi)toggleMenu()})])))
     box.append(row('Planque',game.home.name,button('Y aller',guide(game.home))),row('Bagels dorés',game.found.size+' sur '+treasures.length+' trouvés dans les ruelles : dix par quartier. Ils apparaissent sur le radar de près.'))
   }else if(tab==='garage'){
@@ -111,7 +120,7 @@ function panel(){
     for(const r of refused)box.append(row(r.nom,r.why==='coupé'?'Coupé':'Ne marche pas : '+r.why,...(r.id.includes('/')?[]:[flip(r.id,r.why==='coupé')])))
     const s=document.createElement('small');s.textContent='Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics et limites des quartiers (CC BY 4.0). Contacts et missions fictifs.';box.append(s)
   }else{
-    const d=document.createElement('dl');for(const [k,v] of [['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Radio'],['V','Son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}
+    const d=document.createElement('dl');for(const [k,v] of [['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['G','GPS vers la mission la plus proche ; encore G pour la suivante'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Radio'],['V','Son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}
     box.append(d)
   }
 }
@@ -133,7 +142,10 @@ el('map').onpointermove=e=>{if(!pan)return;const dx=e.clientX-pan.x,dy=e.clientY
 el('map').onpointerup=e=>{
   const click=pan&&pan.far<=5;pan=null;if(!click)return
   if(game.jobs.active||game.jobs.taxi){game.message('Termine d’abord ta course ou ta mission','warn');return}
-  if(!game.setDestination(mapPoint(e))){game.message('Hors de la ville jouable','warn');return}
+  // On a contact's pin, the GPS leads to the mission itself.
+  const at=mapPoint(e),m=game.jobs.available.find(m=>dist(m.place,at)*camera.s<16)
+  if(m)game.follow(m)
+  else if(!game.setDestination(at)){game.message('Hors de la ville jouable','warn');return}
   game.path=null;game.timers.path=0;tab='jobs';refreshPath();panel();atlas(game)
 }
 import {route} from './city.js'
@@ -153,6 +165,7 @@ function press(code){
   if(code==='KeyK'){game.season=(game.season+1)%3;game.message(['Été','Automne','Hiver : ça glisse !'][game.season]);return}
   if(code==='KeyB'){game.radio=(game.radio+1)%3;game.message(stations[game.radio]);return}
   if(code==='KeyP'){photo=true;keys.clear();el('hud').hidden=true;return}
+  if(code==='KeyG'){game.cycle();return}
   if(code==='KeyT'){game.jobs.toggleTaxi();return}
   if(code==='KeyR'){game.reset();return}
   if(code==='KeyC'){game.crouch();return}

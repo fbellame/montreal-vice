@@ -18,6 +18,7 @@ import {fleet,Swarm} from './fleet.js'
 import {sky} from './sky.js'
 import {env} from './materials.js'
 import {furnishScene} from './api-view.js'
+import {gpsView} from './gps-view.js'
 
 const FAR=950,DETAIL=165,FURNITURE=430
 // Distance to the first bus on the way to the camera: it is tall enough to swallow it.
@@ -109,6 +110,7 @@ export function view(game){
   const marker=(color,r,h)=>{const g=new T.Group(),w=new T.Mesh(beamGeo,beam(color,.8)),o=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color,side:T.DoubleSide}));w.scale.set(r,h,r);w.position.y=h/2;o.scale.setScalar(r);o.position.y=.06;g.add(w,o);scene.add(g);return g}
   const target=marker(0xffc62e,6,3.4),house=marker(0x4fe0b0,3.4,2.6),people=[],person=i=>people[i]??=marker(0xff5a3c,3.4,3)
   const pointer=new T.Group();{const m=new T.Mesh(new T.ConeGeometry(.85,1.5,4),new T.MeshBasicMaterial({color:0xffc62e}));m.rotation.x=Math.PI;pointer.add(m);scene.add(pointer)}
+  const arrows=gpsView(scene)
   const orange=mergeCone(),cones=new Swarm(scene,orange,new T.MeshLambertMaterial({vertexColors:true}),260)
   const bagelGeo=new T.TorusGeometry(.17,.085,8,16),bagels=new Swarm(scene,bagelGeo,new T.MeshLambertMaterial(),40)
   const gold=new Swarm(scene,new T.TorusGeometry(.52,.24,10,22),new T.MeshPhongMaterial({color:0xffc436,emissive:0x7a4a00,shininess:90}),30)
@@ -167,6 +169,7 @@ export function view(game){
       me.pose(bike?{x:car.x-Math.sin(car.a)*.18,z:car.z+Math.cos(car.a)*.18,a:car.a,speed:car.speed*.55}:w,pose,dt,foot&&game.fall>0?.16:.03)
       me.position.y+=p.base;me.rotation.order='YXZ';me.rotation.x+=((foot&&game.fall>0?1.45:0)-me.rotation.x)*Math.min(1,dt*12)
     }
+    arrows(game,t)
     const goal=game.target
     target.visible=!!goal&&!goal.hits&&(game.jobs.active||game.jobs.taxi||!!game.destination)&&dist(goal,p)<500
     pointer.visible=!!goal&&dist(goal,p)<420&&(game.jobs.active||game.jobs.taxi||!!game.destination)

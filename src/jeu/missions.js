@@ -49,6 +49,8 @@ export class Jobs{
   get all(){return missions.filter(m=>!m.pack.failed&&m.steps.every(s=>this.kinds[s.type]&&!this.kinds[s.type].pack?.failed))}
   open(m){return m.needs.every(id=>this.done.includes(id))}
   get available(){return this.all.filter(m=>this.open(m))}
+  // Missions left to do, closest first.
+  todo(p){return this.available.filter(m=>!this.done.includes(m.id)).sort((a,b)=>dist(a.place,p)-dist(b.place,p))}
   get contact(){
     // Only the next story contact shouts for attention; older ones stay on the map.
     return this.available.find(m=>!this.done.includes(m.id))||null
@@ -56,7 +58,7 @@ export class Jobs{
   begin(m){
     const g=this.game
     this.stopTaxi()
-    g.clearHeat()
+    g.clearHeat();g.setDestination(null)
     this.active=m;this.step=-1;this.time=0;this.result=null
     this.advance()
   }

@@ -1,6 +1,7 @@
 import {rails,cycle,along,areas,roads,roadsNear,buildings,box,quartiers,limits,metro,beyond} from './city.js'
 import {entrances,track as orange} from './metro.js'
 import {stations as gas} from './gas.js'
+import {maneuver,metres} from './gps.js'
 import {dist,delta,missions,specs,treasures,short} from './game.js'
 
 export const el=id=>document.getElementById(id)
@@ -40,7 +41,7 @@ export function radar(g,heading){
   velo(ctx,1.5)
   rail(ctx,3)
   subway(ctx,4)
-  if(g.path&&g.target){ctx.strokeStyle=ink.route;ctx.lineWidth=5;ctx.beginPath();line(ctx,g.path);ctx.stroke()}
+  if(g.path&&g.target){ctx.strokeStyle='#17140f';ctx.lineWidth=11;ctx.beginPath();line(ctx,g.path);ctx.stroke();ctx.strokeStyle=ink.route;ctx.lineWidth=7;ctx.beginPath();line(ctx,g.path);ctx.stroke()}
   ctx.setTransform(1,0,0,1,0,0)
   const cs=Math.cos(-heading),sn=Math.sin(-heading)
   const put=(o,r,color,label,edge)=>{
@@ -134,11 +135,11 @@ export function atlas(g){
 export function mapPoint(e){const b=el('map').getBoundingClientRect();return {x:camera.x+(e.clientX-b.left-b.width/2)/camera.s,z:camera.z+(e.clientY-b.top-b.height/2)/camera.s}}
 
 const controls={
-  car:[['↑ ↓ ← →','Conduire'],['Maj','Turbo'],['Espace','Déraper'],['F','Bagel'],['E','Descendre'],['T','Taxi'],['M','Carte']],
-  bike:[['↑ ↓ ← →','Pédaler'],['Maj','Sprint'],['F','Bagel'],['E','Descendre'],['M','Carte']],
+  car:[['↑ ↓ ← →','Conduire'],['Maj','Turbo'],['Espace','Déraper'],['F','Bagel'],['E','Descendre'],['T','Taxi'],['G','GPS mission'],['M','Carte']],
+  bike:[['↑ ↓ ← →','Pédaler'],['Maj','Sprint'],['F','Bagel'],['E','Descendre'],['G','GPS mission'],['M','Carte']],
   metro:[['↑ ↓ ← →','Marcher, monter à bord'],['Maj','Courir'],['C','S’accroupir'],['E','Sortir, près d’une porte'],['M','Carte']],
   place:[['↑ ↓ ← →','Marcher'],['Maj','Presser le pas'],['C','S’accroupir'],['E','Sortir, près d’une porte'],['M','Carte']],
-  foot:[['↑ ↓ ← →','Marcher'],['Maj','Courir'],['Espace','Sauter'],['F','Frapper / bagel'],['E','Interagir'],['R','Mon char'],['M','Carte']]
+  foot:[['↑ ↓ ← →','Marcher'],['Maj','Courir'],['Espace','Sauter'],['F','Frapper / bagel'],['E','Interagir'],['R','Mon char'],['G','GPS mission'],['M','Carte']]
 }
 let mode='',chat=null
 export function update(g){
@@ -153,12 +154,13 @@ export function update(g){
   text('speed',Math.round(Math.abs(p.speed)*3.6));el('boost').firstElementChild.style.transform='scaleX('+g.boost+')'
   if(g.car){el('engine').firstElementChild.style.transform='scaleX('+Math.max(0,g.car.health/100)+')';el('engine').classList.toggle('low',g.car.health<35);text('model',specs[g.car.style].name)}
   const contact=j.contact
-  text('kind',j.active?'Mission · '+j.active.contact:j.taxi?'Taxi · course '+(j.fares+1):g.destination?'Itinéraire':contact?'Prochain contact':'La ville est à toi')
-  text('objective',j.active?j.active.name:j.taxi?(j.taxi.rider?'Course à '+j.taxi.pay+' $':'Client en attente'):g.destination?g.destination.name||'Ruelle':contact?contact.contact+' · '+contact.name:treasures.length-g.found.size+' bagels dorés à trouver')
+  text('kind',j.active?'Mission · '+j.active.contact:j.taxi?'Taxi · course '+(j.fares+1):g.destination?.mission?'GPS · Mission':g.destination?'GPS':contact?'Prochain contact':'La ville est à toi')
+  text('objective',j.active?j.active.name:j.taxi?(j.taxi.rider?'Course à '+j.taxi.pay+' $':'Client en attente'):g.destination?.mission?g.destination.mission.contact+' · '+g.destination.mission.name:g.destination?g.destination.name||'Ruelle':contact?contact.contact+' · '+contact.name:treasures.length-g.found.size+' bagels dorés à trouver')
   const goal=g.target,far=goal?dist(p,goal):0
-  const away=far>=950?(far/1000).toFixed(1).replace('.',',')+' km':Math.round(far)+' m'
-  text('detail',j.text?j.text+(goal?' · '+away:''):(goal?away+(contact&&!g.destination?' · '+contact.place.name:''):'Explore les ruelles'))
+  const away=metres(leg??far),there=g.destination?.mission&&far<15
+  text('detail',j.active&&j.current?.foot&&g.car&&far<30?'Arrête-toi et descends avec E : la suite se fait à pied':j.text?j.text+(goal?' · '+away:''):(goal?there?g.heat?'Sème la police avant de lui parler':'Arrête-toi et appuie sur E':away+(g.destination?.mission?' · '+goal.name:contact&&!g.destination?' · '+contact.place.name+' · G : m’y guider':''):'Explore les ruelles'))
   const left=j.taxi?.rider?j.taxi.time:j.time;text('clock',left>0?Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'):'');el('clock').classList.toggle('low',left<15)
+  directions(g)
   const a=g.action;show('prompt',a&&!a.quiet);if(a)el('prompt').lastElementChild.textContent=a.label
   show('go',j.hold>0);if(j.hold>0)text('go',Math.ceil(j.hold))
   el('hit').style.opacity=Math.min(.75,g.flash)
@@ -168,6 +170,15 @@ export function update(g){
   }
   const r=j.result,on=r&&g.clock<j.resultUntil&&!j.active;show('result',on)
   if(on){el('result').className=r.won?'won':'lost';text('verdict',r.title);text('result-name',r.name);text('result-text',r.text);text('result-pay',r.pay?'+'+r.pay.toLocaleString('fr-CA')+' $':'');show('retry',!!r.retry)}
+}
+// The next turn, in large type.
+let asked=0,leg=null
+function directions(g){
+  const now=performance.now();if(now-asked<120)return;asked=now
+  const m=g.guided&&!g.sheltered&&!(g.jobs.hold>0)&&g.path?maneuver(g.path,g.player):null,on=m&&m.total>18;leg=on?m.total:null;show('gps',on);if(!on)return
+  el('gps').dataset.turn=m.type
+  text('turn',m.type==='demi-tour'?'Fais demi-tour':m.type==='arrivee'?'Tout droit':m.d<14?'À '+m.type:'À '+m.type+' dans '+metres(m.d))
+  text('onto',m.type==='arrivee'?'Arrivée dans '+metres(m.total):m.name||'Ruelle')
 }
 export function pinTarget(g,project){
   const q=g.target,on=q&&!g.metro&&(g.jobs.active||g.jobs.taxi||g.destination)

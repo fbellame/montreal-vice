@@ -30,6 +30,7 @@ a{color:var(--sun)}small{color:#cbbfab;font-size:12px}
 #menu:not([hidden])~#toast{z-index:9}
 #prompt{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);background:var(--shade);font-weight:700;font-size:17px;padding:11px 18px;border-color:#f4ead866}
 #pin{position:absolute;transform:translate(-50%,-100%);font:700 17px "Barlow Condensed";background:var(--sun);color:var(--ink);padding:1px 8px;border-radius:3px;text-shadow:none}
+#gps{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--shade);border-bottom:4px solid var(--sun);padding:8px 18px 8px 12px;text-shadow:none}#gps[hidden]{display:none}#gps svg{width:42px;height:42px;fill:var(--sun);flex:none}#gps[data-turn=gauche] svg{transform:rotate(-90deg)}#gps[data-turn=droite] svg{transform:rotate(90deg)}#gps[data-turn=demi-tour] svg{transform:rotate(180deg)}#gps strong{display:block;font:700 25px/1.1 "Barlow Condensed";white-space:nowrap}#gps span{font-size:14px}
 #go{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);font:400 150px "Racing Sans One"}
 #place{position:absolute;left:22px;bottom:20px;display:flex;align-items:flex-end;gap:14px}
 #radar-button{padding:0;border:3px solid var(--paper);border-radius:50%;overflow:hidden;width:186px;height:186px;background:#2b2826}#radar{width:100%;height:100%;display:block}

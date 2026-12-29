@@ -88,6 +88,20 @@ export class Game{
     this.path=null;this.timers.path=0
     return true
   }
+  // Let the GPS lead to a mission's contact; null stops it.
+  follow(m){
+    if(!m){this.setDestination(null);return}
+    this.destination={...m.place,mission:m};this.path=null;this.timers.path=0
+  }
+  // One key for it: the closest mission left to do, then the next one, then off.
+  cycle(){
+    if(this.jobs.active||this.jobs.taxi){this.message('Le GPS suit déjà ton objectif');return}
+    const list=this.jobs.todo(this.player),i=list.indexOf(this.destination?.mission),m=list[i+1]
+    this.follow(m||null)
+    this.message(m?'GPS : '+m.contact+' · '+m.name:list.length?'GPS éteint':'Aucune mission à faire pour l’instant')
+  }
+  // Is the GPS leading somewhere the player chose, or the job wants?
+  get guided(){return !!this.target&&!!(this.jobs.active||this.jobs.taxi||this.destination)}
   // GPS priority: job objective, then the player's own destination, then the next contact.
   get target(){
     if(this.jobs.active||this.jobs.taxi)return this.jobs.target
@@ -710,7 +724,7 @@ export class Game{
     if((this.timers.path-=dt)<=0){
       this.timers.path=1.1
       this.path=this.target?route(this.metro?{x:p.x,z:p.z}:p,this.target):null
-      if(this.destination&&!this.metro&&!this.jobs.active&&!this.jobs.taxi&&dist(p,this.destination)<14){this.setDestination(null);this.message('Destination atteinte','gate')}
+      if(this.destination&&!this.destination.mission&&!this.metro&&!this.jobs.active&&!this.jobs.taxi&&dist(p,this.destination)<14){this.setDestination(null);this.message('Destination atteinte','gate')}
     }
   }
 }
