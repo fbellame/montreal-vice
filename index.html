@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d1a1c">
+<title>Montréal Vice</title>
+<meta name="description" content="Le vrai Plateau-Mont-Royal à l’échelle 1:1, en char, en BIXI, en métro ou à pied.">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<div id="loading"><b>Montréal</b><i>Vice</i><span>On sort les cônes…</span></div>
+<script>
+// Say what went wrong instead of leaving the loading screen up forever.
+{const say=t=>{const o=document.getElementById('loading');if(!o.hidden)o.lastElementChild.textContent=t}
+addEventListener('error',e=>say('Le jeu n’a pas pu démarrer : '+(e.message||'fichier introuvable')),true)
+addEventListener('unhandledrejection',e=>say('Le jeu n’a pas pu démarrer : '+(e.reason?.message||e.reason)))
+setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération graphique du navigateur est activée.'),15000)}
+</script>
+<main id="hud" hidden>
+  <div id="hit"></div>
+  <section id="mission">
+    <div class="line"><span id="kind"></span><span id="clock"></span></div>
+    <strong id="objective"></strong>
+    <p id="detail"></p>
+  </section>
+  <section id="status">
+    <div id="cash">0 $</div>
+    <div id="stars" aria-label="Indice de recherche"></div>
+    <div id="alert" hidden></div>
+    <div class="gauge" id="health" title="Santé"><i></i></div>
+    <div id="ammo"></div>
+  </section>
+  <div id="toast" role="status" hidden></div>
+  <button id="prompt" hidden><kbd>E</kbd><span></span></button>
+  <div id="pin" hidden></div>
+  <div id="go" hidden></div>
+  <section id="place">
+    <button id="radar-button" title="Carte et menu (M)"><canvas id="radar" width="420" height="420"></canvas></button>
+    <div><strong id="street"></strong><span id="time"></span></div>
+  </section>
+  <section id="dash">
+    <div><span id="speed">0</span><small>km/h</small></div>
+    <div class="gauge" id="boost" title="Turbo"><i></i></div>
+    <div class="gauge" id="engine" title="État du char"><i></i></div>
+    <span id="model"></span>
+  </section>
+  <div id="help"></div>
+  <div id="touch">
+    <div><button data-key="ArrowLeft" aria-label="Gauche">◀</button><button data-key="ArrowRight" aria-label="Droite">▶</button></div>
+    <div><button data-key="KeyF">Bagel</button><button data-key="KeyE">E</button><button data-key="Space">Frein</button><button data-key="ShiftLeft">Turbo</button><button data-key="ArrowDown" aria-label="Reculer">▼</button><button data-key="ArrowUp" aria-label="Avancer">▲</button></div>
+  </div>
+</main>
+<section id="title" hidden>
+  <div>
+    <h1>Montréal<i>Vice</i></h1>
+    <p>En char, en BIXI, en métro ou à pied. Le vrai Plateau, rue par rue, à l’échelle 1:1. Tu pars du coin de Mont-Royal et Rivard, ou du coin de ton choix : ce sera ta planque.</p>
+    <button id="resume" class="main">Jouer</button>
+    <form id="corner">
+      <label>Ma rue<select id="rue"></select></label>
+      <label>Au coin de<select id="coin"></select></label>
+      <button type="submit">Partir d’un autre coin</button>
+    </form>
+    <button id="default">Repartir de Mont-Royal / Rivard</button>
+    <small>Ton coin de rue reste dans ce navigateur. Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics (CC BY 4.0)</small>
+  </div>
+</section>
+<section id="chat" role="dialog" aria-modal="true" aria-labelledby="who" hidden>
+  <article tabindex="-1"><div class="line"><span id="who"></span><span id="pay"></span></div><h2 id="topic"></h2><p id="speech"></p><div id="choices"></div></article>
+</section>
+<section id="result" hidden><span id="verdict"></span><strong id="result-name"></strong><p id="result-text"></p><b id="result-pay"></b><button id="retry" hidden>Réessayer</button></section>
+<section id="menu" aria-label="Carte et menu" hidden>
+  <div id="atlas"><canvas id="map"></canvas><div id="map-tools"><button id="zoom-in" aria-label="Zoomer">+</button><button id="zoom-out" aria-label="Dézoomer">−</button><button id="center" aria-label="Me centrer">◎</button></div><p id="legend"></p></div>
+  <aside>
+    <nav role="tablist"><button data-tab="jobs">Contacts</button><button data-tab="garage">Garage</button><button data-tab="options">Réglages</button><button data-tab="keys">Touches</button></nav>
+    <div id="panel"></div>
+    <button id="continue" class="main">Reprendre</button>
+  </aside>
+</section>
+<script type="module" src="/src/plateau/main.js"></script>
+</body>
+</html>

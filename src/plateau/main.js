@@ -1,0 +1,193 @@
+import '@fontsource/barlow/500.css'
+import '@fontsource/barlow/700.css'
+import '@fontsource/barlow-condensed/500.css'
+import '@fontsource/barlow-condensed/600.css'
+import '@fontsource/barlow-condensed/700.css'
+import '@fontsource/racing-sans-one'
+import '@fontsource/yellowtail'
+import './style.css'
+import {Game,missions,paints,treasures,short,dist} from './game.js'
+import {streetNames,crossings,nearestRoad} from './city.js'
+import {start} from './missions.js'
+import {wake,sound,toggle,fx} from '../audio.js'
+import {el,update,radar,atlas,camera,mapPoint,pinTarget} from './hud.js'
+import {view} from './view.js'
+
+// Fonts are a nicety: never hold the game up for them.
+await Promise.race([Promise.all(['500 12px "Barlow Condensed"','600 34px "Barlow Condensed"','700 12px "Barlow Condensed"','700 30px Barlow','34px "Racing Sans One"','32px Yellowtail'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,3000))])
+await new Promise(r=>setTimeout(r,30))
+let until=0,open='title',tab='jobs',photo=false,look=0,drag=null,last=performance.now(),mute=false
+const game=new Game((text,kind)=>{
+  fx(kind);if(!text)return
+  el('toast').textContent=text;el('toast').className=kind;el('toast').hidden=false;until=performance.now()+(kind==='win'?3600:2300)
+})
+// ——— Progress stays in this browser
+const KEY='montreal-vice:v1'
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch{}
+const num=(v,max=1e9)=>Number.isFinite(v)&&v>=0&&v<=max
+if(saved&&num(saved.cash)&&Array.isArray(saved.done)&&num(saved.home?.x+1e5)&&num(saved.home?.z+1e5)){
+  game.cash=Math.round(saved.cash);game.jobs.done=missions.map(m=>m.id).filter(id=>saved.done.includes(id))
+  game.home={x:saved.home.x,z:saved.home.z,name:String(saved.home.name||'Planque'),set:!!saved.home.set}
+  game.found=new Set((saved.found||[]).filter(i=>Number.isInteger(i)&&i>=0&&i<treasures.length))
+  Object.assign(game.owned,{kit:!!saved.owned?.kit,tank:!!saved.owned?.tank})
+  for(const [k,max] of [['paint',paints.length-1],['season',2],['sky',3],['radio',2],['ammo',99],['hour',23.99]])if(num(saved[k],max))game[k]=saved[k]
+  for(const k of ['traffic','parked','peds'])if(num(saved.density?.[k],3))game.setDensity(k,saved.density[k])
+  game.first.color=paints[game.paint][1]
+}else saved=null
+let written=''
+function save(){
+  if(open==='title')return
+  const {cash,home,owned,paint,season,sky,radio,ammo,hour,density}=game,data=JSON.stringify({density,cash,home,owned,paint,season,sky,radio,ammo,hour:Math.round(hour*100)/100,done:game.jobs.done,found:[...game.found]})
+  if(data!==written)try{localStorage.setItem(KEY,data);written=data}catch{}
+}
+setInterval(save,2500);addEventListener('pagehide',save)
+if(saved)game.begin(game.home)
+const draw=view(game),canvas=document.querySelector('body>canvas')
+
+// ——— Title screen
+const option=(v,t=v)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}
+const usable=streetNames.filter(n=>crossings(n).length)
+el('rue').append(...usable.map(n=>option(n)));el('rue').value='Avenue du Mont-Royal Est'
+let places=[]
+const fillCorners=()=>{places=crossings(el('rue').value);el('coin').replaceChildren(...places.map(([n],i)=>option(i,n)));const i=places.findIndex(([n])=>n==='Rue Rivard');if(i>=0)el('coin').value=i}
+el('rue').onchange=fillCorners;fillCorners()
+el('resume').textContent=(saved?'Continuer · ':'Jouer · ')+game.home.name
+function play(){wake();open=null;el('title').hidden=true;el('hud').hidden=false;draw.warm();last=performance.now();document.activeElement?.blur();if(location.hash!=='#nue')game.message('Bienvenue à Montréal')}
+el('resume').onclick=play
+el('default').hidden=!saved
+el('default').onclick=()=>{game.setHome(start,start.name);game.begin(start);play()}
+el('corner').onsubmit=e=>{e.preventDefault();const [other,n]=places[el('coin').value];game.setHome(n,short(el('rue').value)+' / '+short(other));game.begin(n);play()}
+
+// ——— Menu
+const button=(label,run,cls='')=>{const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=()=>{run();panel();atlas(game)};return b}
+const row=(title,note,...actions)=>{const d=document.createElement('div');d.className='row';const t=document.createElement('div'),s=document.createElement('strong'),q=document.createElement('p');s.textContent=title;q.textContent=note;t.append(s,q);d.append(t,...actions);return d}
+const buy=(price,run)=>()=>{if(game.cash<price){game.message('Il te manque '+(price-game.cash)+' $','warn');return}game.cash-=price;run();game.message('Installé   −'+price+' $','win')}
+const guide=p=>()=>{if(!game.setDestination(p))game.message('Hors du Plateau','warn');else toggleMenu()}
+function panel(){
+  for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===tab)
+  const box=el('panel'),j=game.jobs;box.replaceChildren()
+  if(tab==='jobs'){
+    if(j.active)box.append(row(j.active.name,j.text,button('Abandonner',()=>j.finish(false,'Tu as laissé tomber.'))))
+    if(game.destination&&!j.active)box.append(row('Itinéraire',game.destination.name||'Ruelle',button('Effacer',()=>game.setDestination(null)),button('En faire ma planque',()=>{game.setHome(game.destination);game.setDestination(null);game.message('Nouvelle planque : '+game.home.name,'win')})))
+    missions.forEach((m,i)=>{const free=i<=j.unlocked;box.append(row((j.done.includes(m.id)?'✓ ':'')+(free?m.name:'Mission '+(i+1)),free?m.contact+' · '+m.place.name:'Termine la mission précédente',...(free&&!j.active?[button('Y aller',guide(m.place))]:[])))})
+    box.append(row('Taxi','Prends des clients avec T, dans n’importe quel char.',...(j.active?[]:[button(j.taxi?'Arrêter':'Commencer',()=>{const was=j.taxi;j.toggleTaxi();if(!was&&j.taxi)toggleMenu()})])))
+    box.append(row('Planque',game.home.name,button('Y aller',guide(game.home))),row('Bagels dorés',game.found.size+' sur '+treasures.length+' trouvés dans les ruelles. Ils apparaissent sur le radar de près.'))
+  }else if(tab==='garage'){
+    const colors=document.createElement('div');colors.className='paints'
+    paints.forEach(([name,c],i)=>{const b=button('',()=>{if(game.paint===i)return;buy(150,()=>{game.paint=i;game.first.color=c})()},game.paint===i?'on':'');b.style.background='#'+c.toString(16).padStart(6,'0');b.title=name;b.setAttribute('aria-label',name);colors.append(b)})
+    box.append(row('Peinture de la Vortex',paints[game.paint][0]+' · 150 $ la couche'),colors,
+      row('Kit moteur','Plus d’accélération et de vitesse',game.owned.kit?'Installé':button('1 200 $',buy(1200,()=>game.owned.kit=true))),
+      row('Double bonbonne','Le turbo dure deux fois plus longtemps',game.owned.tank?'Installé':button('1 600 $',buy(1600,()=>game.owned.tank=true))),
+      row('Remise en état','Carrosserie et moteur de la Vortex',button('100 $',buy(100,()=>{game.first.health=100;game.first.dead=false}))),
+      row('Sac de bagels','Douze bagels de la veille',button('40 $',buy(40,()=>game.ammo+=12))))
+  }else if(tab==='options'){
+    const set=(title,key,names)=>{const d=document.createElement('div');d.className='choice';names.forEach((n,i)=>d.append(button(n,()=>game[key]=i,game[key]===i?'on':'')));box.append(row(title,''),d)}
+    // One slider per crowd; the streets change as it moves.
+    const slide=(title,kind,max,note)=>{
+      const l=document.createElement('label'),s=document.createElement('strong'),o=document.createElement('output'),r=document.createElement('input');l.className='slide'
+      const say=()=>{o.textContent=note(game.density[kind])}
+      Object.assign(r,{type:'range',min:0,max:max*100,step:5});r.value=Math.round(game.density[kind]*100)
+      r.oninput=()=>{game.setDensity(kind,r.value/100);say()};s.textContent=title;say();l.append(s,o,r);box.append(l)
+    }
+    const percent=v=>Math.round(v*100)+' %'
+    slide('Circulation automobile','traffic',3,v=>v?percent(v)+' · '+game.population.traffic+' chars en marche':'Aucune')
+    slide('Voitures stationnées','parked',2,v=>v?percent(v):'Aucune')
+    slide('Piétons','peds',3,v=>v?percent(v)+' · '+game.population.peds+' personnes':'Aucun')
+    set('Saison','season',['Été','Automne','Hiver']);set('Lumière','sky',['Cycle','Jour','Fin du jour','Nuit']);set('Radio','radio',stations)
+    box.append(row('Son',mute?'Coupé':'Activé',button(mute?'Activer':'Couper',()=>mute=toggle())))
+    const s=document.createElement('small');s.textContent='Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics (CC BY 4.0). Contacts et missions fictifs.';box.append(s)
+  }else{
+    const d=document.createElement('dl');for(const [k,v] of [['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Radio'],['V','Son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}
+    box.append(d)
+  }
+}
+const stations=['Silence','Radio Ruelle','La Main 88']
+function toggleMenu(){
+  if(open==='title')return
+  open=open==='menu'?null:'menu';keys.clear();el('menu').hidden=open!=='menu'
+  if(open){camera.x=game.player.x;camera.z=game.player.z;camera.s=.62;panel();atlas(game);el('legend').textContent='Clique pour tracer un itinéraire · molette pour zoomer · glisse pour déplacer'}
+  else document.activeElement?.blur()
+}
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;panel()}
+el('continue').onclick=el('radar-button').onclick=toggleMenu
+const zoom=(k,e)=>{const b=e&&mapPoint(e);camera.s=Math.max(.16,Math.min(5,camera.s*k));if(b){const c=mapPoint(e);camera.x+=b.x-c.x;camera.z+=b.z-c.z}atlas(game)}
+el('zoom-in').onclick=()=>zoom(1.5);el('zoom-out').onclick=()=>zoom(1/1.5);el('center').onclick=()=>{camera.x=game.player.x;camera.z=game.player.z;atlas(game)}
+el('map').addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0016),e)},{passive:false})
+let pan=null
+el('map').onpointerdown=e=>{el('map').setPointerCapture(e.pointerId);pan={x:e.clientX,y:e.clientY,cx:camera.x,cz:camera.z,far:0}}
+el('map').onpointermove=e=>{if(!pan)return;const dx=e.clientX-pan.x,dy=e.clientY-pan.y;pan.far=Math.max(pan.far,Math.hypot(dx,dy));if(pan.far>5){camera.x=pan.cx-dx/camera.s;camera.z=pan.cz-dy/camera.s;atlas(game)}}
+el('map').onpointerup=e=>{
+  const click=pan&&pan.far<=5;pan=null;if(!click)return
+  if(game.jobs.active||game.jobs.taxi){game.message('Termine d’abord ta course ou ta mission','warn');return}
+  if(!game.setDestination(mapPoint(e))){game.message('Hors du Plateau','warn');return}
+  game.path=null;game.timers.path=0;tab='jobs';refreshPath();panel();atlas(game)
+}
+import {route} from './city.js'
+function refreshPath(){game.path=game.target?route(game.player,game.target):null}
+
+// ——— Input
+const keys=new Set(),held=(...c)=>c.some(k=>keys.has(k))
+function press(code){
+  wake()
+  if(open==='title')return
+  if(photo){if(code==='KeyP'||code==='Escape'){photo=false;el('hud').hidden=false}return}
+  if(game.chat){const n=/^(?:Digit|Numpad)([1-9])$/.exec(code);if(n)game.answer(n[1]-1);else if(code==='KeyE'||code==='Enter')game.answer(0);else if(code==='Escape')game.answer(game.chat.choices.length-1);keys.clear();return}
+  if(code==='KeyM'||code==='Escape'){toggleMenu();return}
+  if(code==='KeyV'){mute=toggle();game.message(mute?'Son coupé':'Son activé');return}
+  if(open)return
+  if(code==='KeyN'){game.sky=(game.sky+1)%4;game.message(['Cycle jour et nuit','Plein jour','Fin du jour','Nuit'][game.sky]);return}
+  if(code==='KeyK'){game.season=(game.season+1)%3;game.message(['Été','Automne','Hiver : ça glisse !'][game.season]);return}
+  if(code==='KeyB'){game.radio=(game.radio+1)%3;game.message(stations[game.radio]);return}
+  if(code==='KeyP'){photo=true;keys.clear();el('hud').hidden=true;return}
+  if(code==='KeyT'){game.jobs.toggleTaxi();return}
+  if(code==='KeyR'){game.reset();return}
+  if(code==='KeyC'){game.crouch();return}
+  if(code==='KeyF'){game.fire();return}
+  if(code==='KeyE'){keys.clear();game.interact();return}
+  if(code==='Enter'&&!el('retry').hidden&&!el('result').hidden){el('retry').click();return}
+  if(code==='Space'&&!game.car){game.jump();return}
+  keys.add(code)
+}
+addEventListener('keydown',e=>{
+  if(e.target.type==='range'&&e.code.startsWith('Arrow'))return
+  if(e.metaKey||e.ctrlKey||e.altKey||open==='title')return
+  if((e.code==='Enter'||e.code==='Space')&&e.target.closest?.('#menu button,#menu a,#chat button'))return
+  if(e.code==='Space'||e.code.startsWith('Arrow')||e.code==='Enter')e.preventDefault()
+  if(!e.repeat)press(e.code)
+})
+addEventListener('keyup',e=>keys.delete(e.code))
+addEventListener('blur',()=>keys.clear())
+el('prompt').onclick=()=>press('KeyE')
+el('choices').onclick=e=>{const b=e.target.closest('[data-choice]');if(b)game.answer(Number(b.dataset.choice))}
+el('retry').onclick=()=>{const m=game.jobs.result?.retry;if(!m)return;game.jobs.result=null;game.clearHeat();game.begin(m.place);game.jobs.begin(m)}
+for(const b of document.querySelectorAll('[data-key]')){
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key)}
+  b.onlostpointercapture=()=>keys.delete(b.dataset.key);b.oncontextmenu=e=>e.preventDefault()
+}
+canvas.addEventListener('pointerdown',e=>{if(open||game.chat)return;canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,a:look,id:e.pointerId,far:0,t:performance.now()}})
+canvas.addEventListener('pointermove',e=>{if(e.pointerId!==drag?.id)return;drag.far=Math.max(drag.far,Math.abs(e.clientX-drag.x));look=drag.a-(e.clientX-drag.x)*Math.PI*2/innerWidth})
+canvas.addEventListener('pointerup',()=>{if(drag&&drag.far<5&&performance.now()-drag.t<260&&!photo)game.fire()})
+canvas.addEventListener('lostpointercapture',()=>drag=null)
+addEventListener('resize',()=>{if(open==='menu')atlas(game)})
+
+// ——— Loop
+const speaker={get player(){return game.player},get car(){return game.riding?null:game.car},get clock(){return game.clock},get heat(){return game.heat},get inside(){return game.sheltered},get rail(){return game.metro?.ride?.v||0},ops:{flying:false,get radio(){return game.radio}}}
+let tick=0
+function frame(now){
+  const dt=Math.min(.08,Math.max(.001,(now-last)/1000));last=now
+  sound(speaker,!!open||photo)
+  if(open!=='menu'){
+    if(!open&&!photo){
+      const k={up:held('ArrowUp','KeyW','KeyZ'),down:held('ArrowDown','KeyS'),left:held('ArrowLeft','KeyA','KeyQ'),right:held('ArrowRight','KeyD'),brake:held('Space'),turbo:held('ShiftLeft','ShiftRight')}
+      for(let n=dt;n>1e-5;n-=1/90)game.update(Math.min(n,1/90),k)
+      if(!drag)look*=Math.exp(-dt*5)
+    }
+    const heading=draw(dt,open==='title'?Math.sin(now/9000)*.7:held('KeyL')?Math.PI:look)
+    if(!open){update(game);pinTarget(game,draw.project);if((tick^=1))radar(game,heading)}
+  }
+  if(now>until)el('toast').hidden=true
+  requestAnimationFrame(frame)
+}
+el('loading').hidden=true;el('title').hidden=false
+if(import.meta.env.DEV||location.hash==='#test')Object.assign(window,{game,draw,play,dist,nearestRoad})
+requestAnimationFrame(frame)

@@ -1,0 +1,6 @@
+node_modules/
+dist/
+output/
+prive/
+packs.local.json
+.DS_Store
