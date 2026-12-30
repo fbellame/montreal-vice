@@ -7,8 +7,9 @@ import '@fontsource/racing-sans-one'
 import '@fontsource/yellowtail'
 import './style.css'
 import {Game,missions,paints,treasures,short,dist} from './game.js'
-import {streetNames,crossings,nearestRoad,nodes,quartiers,tend,work,ready} from './city.js'
-import {start,corners} from './missions.js'
+import {nearestRoad,nodes,quartiers,tend,work,ready} from './city.js'
+import {start} from './missions.js'
+import {title} from './title.js'
 import {packs,prive,refused,turn,onFail} from './packs.js'
 import {wake,sound,toggle,fx} from '../audio.js'
 import {metres} from './gps.js'
@@ -27,6 +28,7 @@ const asleep=q=>{until=performance.now()+4000;el('toast').textContent='Chargemen
 async function settle(p){while(!ready(p)){tend(p,asleep);work(40);await new Promise(r=>setTimeout(r))}}
 await settle(num(saved?.home?.x+1e5)&&num(saved?.home?.z+1e5)?saved.home:start)
 const game=new Game((text,kind)=>{
+  if(open==='title')return
   fx(kind);if(!text)return
   el('toast').textContent=text;el('toast').className=kind;el('toast').hidden=false;until=performance.now()+(kind==='win'?3600:2300)
 })
@@ -54,18 +56,11 @@ if(saved?.suivi)game.follow(game.jobs.available.find(m=>m.id===saved.suivi)||nul
 const draw=view(game),canvas=document.querySelector('body>canvas')
 
 // ——— Title screen
-const option=(v,t=v)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}
-const usable=streetNames.filter(n=>crossings(n).length)
-el('rue').append(...usable.map(n=>option(n)));el('rue').value=corners[0]
-let places=[]
-const fillCorners=()=>{places=crossings(el('rue').value);el('coin').replaceChildren(...places.map(([n],i)=>option(i,n)));const i=places.findIndex(([n])=>n===corners[1]);if(i>=0)el('coin').value=i}
-el('rue').onchange=fillCorners;fillCorners()
-el('resume').textContent=(saved?'Continuer · ':'Jouer · ')+game.home.name
-function play(){wake();open=null;el('title').hidden=true;el('hud').hidden=false;draw.warm();last=performance.now();document.activeElement?.blur();if(location.hash!=='#nue')game.message('Bienvenue à Montréal')}
-el('resume').onclick=play
-el('default').hidden=!saved;el('default').textContent='Repartir de '+start.name;el('from').textContent=start.name;el('prive').hidden=!prive
-el('default').onclick=()=>{game.setHome(start,start.name);game.begin(start);play()}
-el('corner').onsubmit=e=>{e.preventDefault();const [other,n]=places[el('coin').value];game.setHome(n,short(el('rue').value)+' / '+short(other));game.begin(n);play()}
+const front=title({game,draw,start,saved,prive,play:()=>{
+  wake();open=null;game.showcase=false;el('title').hidden=true;el('hud').hidden=false;draw.warm();last=performance.now();document.activeElement?.blur()
+  if(location.hash!=='#nue')game.message('Bienvenue à Montréal')
+}})
+const play=front.play
 
 onFail(p=>game.message('Pack « '+p.nom+' » désactivé : il est en panne','warn'))
 
@@ -138,9 +133,10 @@ el('zoom-in').onclick=()=>zoom(1.5);el('zoom-out').onclick=()=>zoom(1/1.5);el('c
 el('map').addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0016),e)},{passive:false})
 let pan=null
 el('map').onpointerdown=e=>{el('map').setPointerCapture(e.pointerId);pan={x:e.clientX,y:e.clientY,cx:camera.x,cz:camera.z,far:0}}
-el('map').onpointermove=e=>{if(!pan)return;const dx=e.clientX-pan.x,dy=e.clientY-pan.y;pan.far=Math.max(pan.far,Math.hypot(dx,dy));if(pan.far>5){camera.x=pan.cx-dx/camera.s;camera.z=pan.cz-dy/camera.s;atlas(game)}}
+el('map').onpointermove=e=>{if(open==='title')front.hover(e);if(!pan)return;const dx=e.clientX-pan.x,dy=e.clientY-pan.y;pan.far=Math.max(pan.far,Math.hypot(dx,dy));if(pan.far>5){camera.x=pan.cx-dx/camera.s;camera.z=pan.cz-dy/camera.s;atlas(game)}}
 el('map').onpointerup=e=>{
   const click=pan&&pan.far<=5;pan=null;if(!click)return
+  if(open==='title'){front.pick(e);return}
   if(game.jobs.active||game.jobs.taxi){game.message('Termine d’abord ta course ou ta mission','warn');return}
   // On a contact's pin, the GPS leads to the mission itself.
   const at=mapPoint(e),m=game.jobs.available.find(m=>dist(m.place,at)*camera.s<16)
@@ -177,7 +173,8 @@ function press(code){
 }
 addEventListener('keydown',e=>{
   if(e.target.type==='range'&&e.code.startsWith('Arrow'))return
-  if(e.metaKey||e.ctrlKey||e.altKey||open==='title')return
+  if(e.metaKey||e.ctrlKey||e.altKey)return
+  if(open==='title'){front.key(e);return}
   if((e.code==='Enter'||e.code==='Space')&&e.target.closest?.('#menu button,#menu a,#choices button'))return
   if(e.code==='Space'||e.code.startsWith('Arrow')||e.code==='Enter')e.preventDefault()
   if(!e.repeat)press(e.code)
@@ -195,7 +192,7 @@ canvas.addEventListener('pointerdown',e=>{if(!open&&game.chat){game.next();retur
 canvas.addEventListener('pointermove',e=>{if(e.pointerId!==drag?.id)return;drag.far=Math.max(drag.far,Math.abs(e.clientX-drag.x));look=drag.a-(e.clientX-drag.x)*Math.PI*2/innerWidth})
 canvas.addEventListener('pointerup',()=>{if(drag&&drag.far<5&&performance.now()-drag.t<260&&!photo)game.fire()})
 canvas.addEventListener('lostpointercapture',()=>drag=null)
-addEventListener('resize',()=>{if(open==='menu')atlas(game)})
+addEventListener('resize',()=>{if(open==='menu'||front.mapped)atlas(game)})
 
 // ——— Loop
 const speaker={get player(){return game.player},get car(){return game.riding?null:game.car},get clock(){return game.clock},get heat(){return game.heat},get inside(){return game.sheltered},get rail(){return game.metro?.ride?.v||0},ops:{flying:false,get radio(){return game.radio}}}
@@ -205,9 +202,9 @@ function frame(now){
   if((tended-=dt)<=0){tended=.4;tend(game.player,asleep)}
   // Far jumps (a hideout across town, a slow network) wait for the streets to stand.
   if(!ready(game.player)){
-    waiting=true;el('loading').hidden=false;work(40);sound(speaker,true);if(now>until)el('toast').hidden=true;requestAnimationFrame(frame);return
+    waiting=true;el('loading').hidden=open==='title';work(40);sound(speaker,true);if(now>until)el('toast').hidden=true;requestAnimationFrame(frame);return
   }
-  if(waiting){waiting=false;el('loading').hidden=true;game.traffic=[];game.peds=[];game.refresh();game.populate(true);draw.warm();last=performance.now()}
+  if(waiting){waiting=false;el('loading').hidden=true;game.traffic=[];game.peds=[];game.refresh();game.populate(true);if(open!=='title')draw.warm();last=performance.now()}
   work(4)
   sound(speaker,!!open||photo)
   if(open!=='menu'){
@@ -216,12 +213,14 @@ function frame(now){
       for(let n=dt;n>1e-5;n-=1/90)game.update(Math.min(n,1/90),k)
       if(!drag)look*=Math.exp(-dt*5)
     }
-    const heading=draw(dt,open==='title'?Math.sin(now/9000)*.7:held('KeyL')?Math.PI:look)
+    // The street lives behind the title too.
+    if(open==='title'){front.tick(now);for(let n=dt;n>1e-5;n-=1/60)game.update(Math.min(n,1/60),{})}
+    const heading=draw(dt,held('KeyL')?Math.PI:look)
     if(!open){update(game);pinTarget(game,draw.project);promptAt(game,draw.project);if((tick^=1))radar(game,heading)}
   }
   if(now>until)el('toast').hidden=true
   requestAnimationFrame(frame)
 }
-el('loading').hidden=true;el('title').hidden=false
+el('loading').hidden=true;front.show()
 if(import.meta.env.DEV||location.hash==='#test')Object.assign(window,{game,draw,play,dist,nearestRoad,quartiers,route,packs,refused,nodes})
 requestAnimationFrame(frame)

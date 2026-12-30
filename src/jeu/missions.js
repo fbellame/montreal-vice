@@ -18,6 +18,10 @@ export function place(l){
 // Where a new game begins, and the default hideout. A private pack may move it.
 export const corners=packs.findLast(p=>p.prive&&p.manifest.depart)?.manifest.depart||['Avenue du Mont-Royal Est','Rue Rivard']
 export const start=place(corners)
+// Where else to begin: each district offers a few corners, "departs" in its pack.json.
+export const departures=[]
+for(const p of quartiers)for(const d of p.departs)try{departures.push({title:d.nom,...place(d.lieu)})}
+catch(e){refused.push({id:p.id+'/départ',nom:d.nom||p.nom,why:e.message})}
 
 // ——— Missions, from missions.json to what the game plays. The keys of a step
 // are kept for the pack that defines its type, in `data`.

@@ -32,7 +32,7 @@ export function within(p,x,z){
 }
 export const box=p=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const q of p){a=Math.min(a,q.x);b=Math.min(b,q.z);c=Math.max(c,q.x);d=Math.max(d,q.z)}return [a,b,c,d]}
 export const quartiers=sources.map(({pack,rues,retouches,decor})=>({
-  id:pack.id,nom:pack.nom,secteurs:pack.secteurs,rues,retouches,decor,state:'away',
+  id:pack.id,nom:pack.nom,secteurs:pack.secteurs,departs:pack.departs||[],rues,retouches,decor,state:'away',
   rings:Object.values(rues.limites).flat().map(l=>{const p=unpack(l);return {p,box:box(p)}})
 }))
 const taken=new Set(quartiers.flatMap(q=>q.secteurs))

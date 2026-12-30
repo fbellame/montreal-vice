@@ -22,7 +22,7 @@ Ne modifie jamais `rues.json` ni `decor.json` : la prochaine génération efface
    ```
    npm run quartier -- villeray "Nom du secteur" "Autre secteur"
    ```
-3. Dans `pack.json`, corrige `nom` (celui qui s'affiche dans le jeu) et `auteurs`.
+3. Dans `pack.json`, corrige `nom` (celui qui s'affiche dans le jeu) et `auteurs`, puis offre un ou deux départs à l'écran titre : `"departs": [{ "nom": "Le marché", "lieu": ["Avenue Shamrock", "Avenue Casgrain"] }]`. Choisis des coins qui donnent envie : c'est la première image du quartier.
 4. Lance `npm test`, puis `npm run dev` et traverse la limite dans les deux sens.
 
 Le jeu trouve le dossier tout seul : aucun fichier du moteur ni d'un autre quartier ne change.

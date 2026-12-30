@@ -126,6 +126,15 @@ export function view(game){
 
   let floor=0,tip=0,stoop=1.62,heading=game.player.a,lift=3,range=7,slow=0,frames=0,spin=0
   plan(game.player);stream(2600)
+  // Behind the title: a slow crane shot of the car in its street, off to the right.
+  function showcase(p){
+    const s=performance.now()/1000,a=p.a-.3+Math.sin(s/11)*.2,tall=cam.aspect<.85,d=(tall?9.5:8)+Math.sin(s/7)*.6
+    const x=p.x+Math.sin(a)*d,z=p.z-Math.cos(a)*d,side=tall?0:-2.4
+    cam.position.set(x,(tall?2.6:2.2)+Math.sin(s/9)*.35+p.base,z);cam.fov=48;cam.rotation.order='YXZ'
+    // Aim beside the car: the menu has the left of the picture.
+    cam.lookAt(p.x-Math.cos(a)*side,p.base+(tall?.6:1.5),p.z-Math.sin(a)*side)
+    cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  }
   function draw(dt,look=0){
     const p=game.player,t=game.clock,car=game.car,bike=game.riding,foot=!car
     if((planned-=dt)<=0){planned=.3;plan(p)}
@@ -159,7 +168,8 @@ export function view(game){
     if(cam.near!==(inside?.05:.25))cam.near=inside?.05:.25
     const fov=inside?cam.aspect<.85?82:68:(game.nitro?74:60)+Math.min(9,speed*.16);cam.fov+=(fov-cam.fov)*(1-Math.exp(-dt*4))
     const filmed=cast.film(game,cam,dt)
-    if(!filmed){cam.updateProjectionMatrix();cam.updateMatrixWorld()}
+    if(!filmed&&game.showcase)showcase(p)
+    else if(!filmed){cam.updateProjectionMatrix();cam.updateMatrixWorld()}
 
     light(cam,game,p);for(const D of districts.values())D.live(game,p,dt);corners(p,t);poolMaterial.opacity=env.night.value*.5
     if(car){car.pitch=(car.pitch||0)+((clamp((car.speed-(car.was??car.speed))/Math.max(dt,.004),-30,20)*.0022)-(car.pitch||0))*.12;car.was=car.speed;const l=clamp(delta(car.a,car.wasA??car.a)/Math.max(dt,.004)*.16,-.45,.45);car.lean=(car.lean||0)+(l-(car.lean||0))*.15;car.wasA=car.a}
@@ -176,7 +186,7 @@ export function view(game){
     target.visible=!!goal&&!goal.hits&&(game.jobs.active||game.jobs.taxi||!!game.destination)&&dist(goal,p)<500
     pointer.visible=!!goal&&dist(goal,p)<420&&(game.jobs.active||game.jobs.taxi||!!game.destination)
     if(goal){const cones=game.jobs.current?.type==='cones';if(cones)target.visible=false;target.position.set(goal.x,level(goal.x,goal.z),goal.z);pointer.position.set(goal.x,(cones?2.2:goal.line?3.6:5)+Math.sin(t*3.6)*.22,goal.z);pointer.rotation.y=t*1.8;pointer.scale.setScalar(clamp(dist(goal,p)/45,.6,2.2)*(cones?.6:1))}
-    house.visible=!inside&&!game.jobs.active&&dist(game.home,p)<240;house.position.set(game.home.x,0,game.home.z)
+    house.visible=!inside&&!game.showcase&&!game.jobs.active&&dist(game.home,p)<240;house.position.set(game.home.x,0,game.home.z)
     const M=new T.Object3D()
     for(const c of game.cones){if(Math.abs(c.x-p.x)>170||Math.abs(c.z-p.z)>170||c.hit&&t-c.hit>9)continue;M.position.set(c.x,c.y+(c.hit&&!c.y?.12:0),c.z);M.rotation.set(c.hit?Math.min(1.6,c.roll):0,0,c.hit?c.roll*.4:0);M.updateMatrix();cones.put(M.matrix)}
     cones.flush()
@@ -208,7 +218,8 @@ export function view(game){
   }
   draw.stats=()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,queue:queue.length,ratio,geometries:renderer.info.memory.geometries})
   draw.project=o=>{const v=new T.Vector3(o.x,o.y||5.4,o.z).project(cam);return {x:(v.x+1)*50,y:(1-v.y)*50,show:v.z<1&&Math.abs(v.x)<.95&&Math.abs(v.y)<.9}}
-  draw.warm=()=>{plan(game.player);stream(1500)}
+  draw.warm=(ms=1500)=>{plan(game.player);stream(ms)}
+  draw.stream=stream
   return draw
 }
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'

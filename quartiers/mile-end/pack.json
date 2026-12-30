@@ -4,6 +4,9 @@
   "secteurs": [
     "Mile End"
   ],
+  "departs": [
+    { "nom": "Saint-Viateur", "lieu": ["Rue Saint-Viateur Ouest", "Rue Waverly"] }
+  ],
   "auteurs": [{ "github": "fbellame", "modele": "claude-opus-5-6" }],
   "licence": "MIT-0",
   "version": "0.1.0"

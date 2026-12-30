@@ -51,28 +51,28 @@ setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération g
     <div><button data-key="KeyF">Bagel</button><button data-key="KeyE">E</button><button data-key="Space">Frein</button><button data-key="ShiftLeft">Turbo</button><button data-key="ArrowDown" aria-label="Reculer">▼</button><button data-key="ArrowUp" aria-label="Avancer">▲</button></div>
   </div>
 </main>
-<section id="title" hidden>
-  <div>
-    <h1>Montréal<i>Vice</i></h1>
-    <p>En char, en BIXI, en métro ou à pied. Le vrai Montréal, quartier par quartier, à l’échelle 1:1. Tu pars du coin <span id="from">Mont-Royal / Rivard</span>, ou du coin de ton choix : ce sera ta planque.</p>
-    <p id="prive" hidden>Version privée : elle contient tes packs personnels. Ne la partage pas.</p>
-    <button id="resume" class="main">Jouer</button>
-    <form id="corner">
-      <label>Ma rue<select id="rue"></select></label>
-      <label>Au coin de<select id="coin"></select></label>
-      <button type="submit">Partir d’un autre coin</button>
-    </form>
-    <button id="default">Repartir de Mont-Royal / Rivard</button>
-    <small>Ton coin de rue reste dans ce navigateur. Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics (CC BY 4.0)</small>
+<section id="title" data-stage="menu" hidden>
+  <h1>Montréal<i>Vice</i></h1>
+  <nav id="first">
+    <button id="resume"></button>
+    <button id="depart">Choisir mon départ</button>
+  </nav>
+  <div id="spot">
+    <button id="before" aria-label="Départ précédent">‹</button>
+    <div aria-live="polite"><small id="spot-zone"></small><strong id="spot-name"></strong><span id="spot-corner"></span></div>
+    <button id="after" aria-label="Départ suivant">›</button>
+    <p><button id="leave"><kbd>↵</kbd>Partir d’ici</button><button id="point"><kbd>M</kbd>Un autre coin, sur la carte</button><button id="back"><kbd>Échap</kbd>Retour</button></p>
   </div>
+  <footer><span id="prive" hidden>Version privée : elle contient tes packs personnels, ne la partage pas. </span>Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics (CC BY 4.0)</footer>
 </section>
+<div id="veil"></div>
 <section id="result" hidden><h2>Mission<i id="verdict"></i></h2><b id="result-pay"></b><p id="result-text"></p><button id="retry" hidden><kbd>↵</kbd>Réessayer</button></section>
 <div id="named" hidden></div>
 <div class="bar"></div><div class="bar"></div>
 <div id="subtitle" aria-live="polite" hidden><b id="who"></b><p id="speech"></p></div>
 <div id="choices" hidden></div>
 <section id="menu" aria-label="Carte et menu" hidden>
-  <div id="atlas"><canvas id="map"></canvas><div id="map-tools"><button id="zoom-in" aria-label="Zoomer">+</button><button id="zoom-out" aria-label="Dézoomer">−</button><button id="center" aria-label="Me centrer" title="Me centrer">◎</button><button id="city" aria-label="Voir toute la ville" title="Voir toute la ville">⛶</button></div><p id="legend"></p></div>
+  <div id="atlas"><canvas id="map"></canvas><div id="map-tools"><button id="zoom-in" aria-label="Zoomer">+</button><button id="zoom-out" aria-label="Dézoomer">−</button><button id="center" aria-label="Me centrer" title="Me centrer">◎</button><button id="city" aria-label="Voir toute la ville" title="Voir toute la ville">⛶</button></div><p id="legend"></p><div id="here" hidden></div><button id="map-back"><kbd>Échap</kbd>Retour</button></div>
   <aside>
     <nav role="tablist"><button data-tab="jobs">Contacts</button><button data-tab="garage">Garage</button><button data-tab="options">Réglages</button><button data-tab="keys">Touches</button></nav>
     <div id="panel"></div>
