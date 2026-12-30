@@ -9,40 +9,53 @@ export const EDGE=2.92,BACK=7.2,LANE=5,RUN=11.4,SIDE=1.55 // half widths: platfo
 const R=.3
 
 // ——— Lines, seen from above: the mean of the two surveyed tracks, straight in
-// stations. `way` lists [metres along the axis, metres across]; dy is how much
-// deeper than the Orange line one runs. Jean-Talon stands at an angle in reality.
+// stations. `way` lists points of the city from the terminus of end −1 to that
+// of end 1; dy is how much deeper than the Orange line one runs. Jean-Talon,
+// Outremont and Édouard-Montpetit stand at a slight angle in reality.
 export const lines=[
-  {id:'orange',name:'Ligne orange',color:'#f0852d',ink:'#15171a',ends:{1:'Montmorency','-1':'Côte-Vertu'},a:0,dy:0,cars:9,headway:62,from:-1880,to:3340,
-    way:[[-1980,73.5],[-1530,62.8],[-1330,62.8],[-1258,64.2],[-1134,76],[-235,88.1],[-190,87.9],[10,87.9],[158,85.8],[267,85.7],[302,86.3],[317,88.5],[340,95.7],[356,102.7],[371,106.2],[388,108.4],[404,109.4],[616,109.4],[726,108.7],[852,108.2],[1000,106],
-      [1044.5,101.9],[1085.6,94.2],[1118,86.2],[1149,75.5],[1174,69],[1203,64.2],[1236,60.1],[1286,49.9],[1296,48.4],[1480,48.4],[1980,51.6],[2170,51.6],[2400,50.2],[2640,48.8],[2720,42],[2810,30],[3000,30],[3060,18],[3400,-65]]},
-  {id:'bleue',name:'Ligne bleue',color:'#2f86d6',ink:'#ffffff',ends:{1:'Saint-Michel','-1':'Snowdon'},a:Math.PI/2,dy:-6.4,cars:6,headway:70,from:-420,to:1520,
-    way:[[-600,-3083],[-371.7,-3077.4],[-330.5,-3076.7],[-298,-3065.8],[-268.6,-3045],[-208.2,-2985],[-184.3,-2968.1],[-162.3,-2959.1],[-140.7,-2956],[-64,-2952.5],[146.5,-2952.5],[237.1,-2959.4],[295.8,-2969.1],[960,-2976],[1160,-2976],[1782,-2989.3]]}
+  {id:'orange',name:'Ligne orange',color:'#f0852d',ink:'#15171a',ends:{1:'Montmorency','-1':'Côte-Vertu'},dy:0,cars:9,headway:62,
+    way:[[73.5,1980],[62.8,1530],[62.8,1330],[64.2,1258],[76,1134],[88.1,235],[87.9,190],[87.9,-10],[85.8,-158],[85.7,-267],[86.3,-302],[88.5,-317],[95.7,-340],[102.7,-356],[106.2,-371],[108.4,-388],[109.4,-404],
+      [109.4,-616],[108.7,-726],[108.2,-852],[106,-1000],[101.9,-1044.5],[94.2,-1085.6],[86.2,-1118],[75.5,-1149],[69,-1174],[64.2,-1203],[60.1,-1236],[49.9,-1286],[48.4,-1296],[48.4,-1480],[51.6,-1980],[51.6,-2170],
+      [50.2,-2400],[48.8,-2640],[42,-2720],[30,-2810],[30,-3000],[18,-3060],[-65,-3400]]},
+  {id:'bleue',name:'Ligne bleue',color:'#2f86d6',ink:'#ffffff',ends:{1:'Saint-Michel','-1':'Snowdon'},dy:-6.4,cars:6,headway:70,
+    way:[[-3064.2,-1047.2],[-3013,-1058],[-2960,-1064],[-2690,-1066],[-2500,-1066],[-2470,-1072],[-2440,-1085],[-2395,-1113],[-2301,-1172.2],[-2187.7,-1245.7],[-2104.5,-1317.1],[-1997,-1432.9],[-1932,-1511.1],
+      [-1880,-1565],[-1830,-1614],[-1804,-1645],[-1786,-1672],[-1774,-1700],[-1769,-1728],[-1769,-1910],[-1770.5,-1935],[-1833.3,-2431],[-1851.1,-2589.4],[-1854.3,-2647.2],[-1852.3,-2679.8],[-1844.1,-2738.7],
+      [-1825.9,-2794.1],[-1799,-2843.5],[-1765.2,-2887.8],[-1725,-2927],[-1683.2,-2960.8],[-1637.1,-2985.3],[-1602.3,-2995.9],[-1259.6,-3060.8],[-1104.7,-3092],[-1069.5,-3099.3],[-1043.1,-3098.6],[-977.9,-3090.3],
+      [-629.2,-3085.6],[-598.2,-3082.3],[-567.8,-3074.8],[-525.1,-3061.6],[-371.7,-3077.4],[-330.5,-3076.7],[-298,-3065.8],[-268.6,-3045],[-208.2,-2985],[-184.3,-2968.1],[-162.3,-2959.1],[-140.7,-2956],[-64,-2952.5],
+      [146.5,-2952.5],[237.1,-2959.4],[295.8,-2969.1],[960,-2976],[1160,-2976],[1782,-2989.3]]}
 ]
+const STEP=2
 for(const l of lines){
-  l.axis=l.a?'x':'z'
-  const raw=f=>{let i=1;while(i<l.way.length-1&&l.way[i][0]<f)i++;const [a,x]=l.way[i-1],[b,y]=l.way[i];return x+(y-x)*(f-a)/(b-a)}
+  // A point every two metres, then corners rounded over 24 m.
+  const raw=[];let left=0
+  for(let i=1;i<l.way.length;i++){
+    const [a,b]=l.way[i-1],[c,d]=l.way[i],n=Math.hypot(c-a,d-b);let u=left
+    for(;u<n;u+=STEP)raw.push([a+(c-a)*u/n,b+(d-b)*u/n]);left=u-n
+  }
   l.track=[]
-  for(let f=l.from,s=0;f<=l.to;f+=2){
-    let w=0;for(let k=-6;k<=6;k++)w+=raw(f+k*2)/13
-    const last=l.track.at(-1),q=l.a?{x:f,z:w}:{x:w,z:-f};if(last)s+=Math.hypot(q.x-last.x,q.z-last.z)
-    l.track.push({...q,f,s})
+  for(let i=6,s=0;i<raw.length-6;i++){
+    let x=0,z=0;for(let k=-6;k<=6;k++){x+=raw[i+k][0]/13;z+=raw[i+k][1]/13}
+    const last=l.track.at(-1);if(last)s+=Math.hypot(x-last.x,z-last.z)
+    l.track.push({x,z,s})
   }
   l.track.forEach((q,i)=>{const a=l.track[Math.max(0,i-1)],b=l.track[Math.min(l.track.length-1,i+1)];q.a=Math.atan2(b.x-a.x,a.z-b.z)})
 }
-// Point at s metres along a line (north or east), w metres to the right.
+// Point at s metres along a line, w metres to the right.
 export function at(s,w=0,line=lines[0]){
   const table=line.track;let lo=0,hi=table.length-1
   while(hi-lo>1){const m=(lo+hi)>>1;if(table[m].s>s)hi=m;else lo=m}
   const p=table[lo],q=table[hi],k=clamp((s-p.s)/(q.s-p.s),0,1),a=p.a+(q.a-p.a)*k
   return {x:p.x+(q.x-p.x)*k+Math.cos(a)*w,z:p.z+(q.z-p.z)*k+Math.sin(a)*w,a}
 }
-const along=(line,f)=>{const i=line.track.findIndex(q=>q.f>=f),p=line.track[i-1],q=line.track[i];return p.s+(q.s-p.s)*(f-p.f)/(q.f-p.f)}
+// How far along a line the point of it closest to p is.
+const along=(line,p)=>{const q=line.track.reduce((a,b)=>Math.hypot(b.x-p.x,b.z-p.z)<Math.hypot(a.x-p.x,a.z-p.z)?b:a);return q.s+(p.x-q.x)*Math.sin(q.a)-(p.z-q.z)*Math.cos(q.a)}
 
 // ——— Stations. Rooms are [x0,z0,x1,z1,floor] and flights [x0,z0,x1,z1,axis,
 // height at the low coordinate, height at the high one]; they meet edge to edge.
 // A hall is [z0,z1,side of the stairs, without gates]. Rooms and doors are in
 // city metres; `c`, `z0` and halls follow the platforms, in the station's own
-// frame: −z is the way trains go, turned by the line's angle about `o`.
+// frame: −z is the way trains go, turned by the angle `a` about `o`.
+const EAST=Math.PI/2
 const plan=[
   {name:'Sherbrooke',c:62.8,z0:1354,halls:[[1338,1354,1]],wall:0xd9b765,trim:0xd9702c,ceiling:0x6d5285,tile:0,
     rooms:[[34,1336,41.4,1351.4,0],[41.4,1336,52.2,1343.4,0],[36,1308,40.6,1336,0],[52.2,1344,55.6,1348.5,HALL],
@@ -81,12 +94,23 @@ const plan=[
     flights:[[16,-2874,26.8,-2869.5,'x',0,HALL],[62.2,-2886,73,-2882,'x',HALL,0],[176.2,-2925,187,-2921,'x',HALL,0],[2.5,-2910.5,7,-2899.7,'z',0,HALL]],
     doors:[['Rue Jean-Talon, côté sud',11.9,-2880.8,-.14,-.99,0,'n',12],['Rue De Saint-Vallier',80.8,-2886.4,0,-1,3,'n',80.8],['Rue Saint-Hubert',193.2,-2929.6,-.25,-.97,5,'n',193.2],
       ['Rue Jean-Talon, côté nord',-.6,-2909.1,.077,.997,8,'s',-.6],['Rue Berri',10,-2920.9,.984,-.177,8,'e',-2920.9]]},
-  {name:'Jean-Talon',line:1,o:[28,-2952.5],c:0,z0:-76,halls:[[-92,-76,1,true],[76,92,-1,true]],wall:0x8fa3bd,trim:0x2f5f86,ceiling:0x86888c,tile:2,rooms:[],flights:[],doors:[]},
-  {name:'Fabre',line:1,o:[1060,-2976],c:0,z0:-76,halls:[[-92,-76,1],[76,92,-1]],wall:0xb9b3a4,trim:0x2f7f86,ceiling:0x9b9890,tile:0,
+  {name:'Jean-Talon',line:1,a:EAST,o:[28,-2952.5],c:0,z0:-76,halls:[[-92,-76,1,true],[76,92,-1,true]],wall:0x8fa3bd,trim:0x2f5f86,ceiling:0x86888c,tile:2,rooms:[],flights:[],doors:[]},
+  {name:'Fabre',line:1,a:EAST,o:[1060,-2976],c:0,z0:-76,halls:[[-92,-76,1],[76,92,-1]],wall:0xb9b3a4,trim:0x2f7f86,ceiling:0x9b9890,tile:0,
     rooms:[[971,-2977.8,986,-2967,0],[956,-2972,960.2,-2963.8,HALL],[972.6,-2968.8,978,-2963.8,DECK],
       [1131,-3022,1147,-3009.5,0],[1142,-2998.7,1146,-2996.9,HALL],[1142,-2985,1146,-2983.2,DECK]],
     flights:[[960.2,-2972,971,-2968,'x',HALL,0],[960.2,-2967.8,972.6,-2963.8,'x',HALL,DECK],[1142,-3009.5,1146,-2998.7,'z',0,HALL],[1142,-2996.9,1146,-2985,'z',HALL,DECK]],
-    doors:[['Rue Fabre',981.8,-2978.2,0,-1,0,'n',981.8],['Avenue Papineau',1143.1,-3009.1,.74,.673,3,'s',1138]]}
+    doors:[['Rue Fabre',981.8,-2978.2,0,-1,0,'n',981.8],['Avenue Papineau',1143.1,-3009.1,.74,.673,3,'s',1138]]},
+  {name:'Outremont',line:1,c:-1769,z0:-1896,halls:[[-1835,-1819,-1]],wall:0xb9a58c,trim:0x4d6b4f,ceiling:0x9a968e,tile:0,
+    rooms:[[-1776.5,-1833.2,-1762.6,-1818,0],[-1772,-1807,-1762.8,-1802.5,HALL]],
+    flights:[[-1772,-1818,-1768,-1807,'z',0,HALL],[-1766.8,-1819,-1762.8,-1807,'z',DECK,HALL]],
+    doors:[['Avenue Van Horne',-1769.4,-1833.6,0,-1,0,'n',-1769.4]]},
+  {name:'Édouard-Montpetit',line:1,a:EAST,o:[-2595,-1066],c:0,z0:-76,halls:[[-9.6,6.4,1],[55,71,-1]],wall:0xa9694a,trim:0x2d4f73,ceiling:0x8f8a84,tile:1,
+    rooms:[[-2604,-1064,-2584,-1055,0],[-2573,-1063.5,-2568.5,-1055,HALL],
+      [-2667.6,-1059,-2643,-1047,0],[-2682.9,-1063.5,-2678.4,-1055,HALL]],
+    flights:[[-2584,-1059,-2573,-1055,'x',0,HALL],[-2585.4,-1063.5,-2573,-1059.5,'x',DECK,HALL],
+      [-2678.4,-1059,-2667.6,-1055,'x',HALL,0],[-2678.4,-1063.5,-2666,-1059.5,'x',HALL,DECK]],
+    doors:[['Avenue Vincent-D’Indy',-2587.2,-1062.1,.508,-.861,0,'n',-2587.2],['Boulevard Édouard-Montpetit',-2603.7,-1062.7,-.752,-.658,0,'w',-1061.5],
+      ['CEPSUM',-2649.9,-1048.7,0,1,2,'s',-2650]]}
 ].filter((o,i,all)=>all.some(q=>q.name===o.name&&q.doors.some(d=>beyond(d[1],d[2])<=LIMIT))) // only what the installed districts let one reach
 export const LENGTH=152
 // The same box in another station's frame, heights included.
@@ -97,11 +121,11 @@ export function turned(q,from,to){
   return {...q,x0:mm(Math.min(a.x,b.x)),z0:mm(Math.min(a.z,b.z)),x1:mm(Math.max(a.x,b.x)),z1:mm(Math.max(a.z,b.z)),axis,y0:mm((flip?q.y1:q.y0)+up),y1:mm((flip?q.y0:q.y1)+up)}
 }
 export const stations=plan.map((o,id)=>{
-  const z1=o.z0+LENGTH,mid=(o.z0+z1)/2,line=lines[o.line||0],{a,dy}=line,[px,pz]=o.o||[0,0],cs=Math.round(Math.cos(a)),sn=Math.round(Math.sin(a))
+  const z1=o.z0+LENGTH,mid=(o.z0+z1)/2,line=lines[o.line||0],{dy}=line,a=o.a||0,[px,pz]=o.o||[0,0],cs=Math.round(Math.cos(a)),sn=Math.round(Math.sin(a))
   const st={...o,id,z1,line,a,dy,px,pz,zones:[],solids:[],
     local:(x,z)=>({x:(x-px)*cs+(z-pz)*sn,z:(z-pz)*cs-(x-px)*sn}),world:(x,z)=>({x:px+x*cs-z*sn,z:pz+x*sn+z*cs}),
     halls:o.halls.map(([a,b,dir,plain])=>({z0:a,z1:b,dir,plain,foot:dir>0?b+RUN:a-RUN,gates:dir>0?b-4:a+4}))}
-  const s=st;s.mid=s.world(o.c,mid);s.s=along(line,a?s.mid.x:-s.mid.z)
+  const s=st;s.mid=s.world(o.c,mid);s.s=along(line,s.mid)
   // Distance along the line of a point of the platforms, and back.
   s.sAt=z=>s.s+mid-z;s.zAt=d=>mid-(d-s.s)
   const zone=(kind,x0,z0,x1,z1,y0,y1=y0,axis='')=>{s.zones.push({kind,x0,z0,x1,z1,y0,y1,axis,h:kind==='hall'?TOP-HALL:2.9});return s.zones.at(-1)}
@@ -153,7 +177,8 @@ onArrival(q=>{for(const e of entrances)if(!e.sign&&quartierAt(e)===q)for(const [
 // ——— Service. Every train shuttles between two points out of sight in the
 // tunnel; beyond the borough it simply turns round there.
 export const CAR=16.6,DOORS=[-5.2,0,5.2],DOOR=.8
-const ACC=1.8,VMAX=28,STAY=15,TURN=5,BEYOND=330
+const ACC=1.8,VMAX=28,STAY=15,TURN=5
+export const BEYOND=330
 for(const [n,line] of lines.entries()){
   line.stations=stations.filter(s=>s.line===line).sort((a,b)=>a.s-b.s);line.legs=[];line.period=line.trains=0;line.first=n?lines[n-1].first+lines[n-1].trains:0
   if(!line.stations.length)continue

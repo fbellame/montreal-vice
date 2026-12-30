@@ -58,7 +58,7 @@ Le jeu trouve le dossier tout seul : aucun fichier du moteur ni d'un autre quart
 
 ## Le métro
 
-Un quartier généré n'apporte pas ses stations : elles se dessinent à la main dans `src/jeu/metro.js` (tracé des lignes dans `lines`, salles et portes dans `plan`), et leur repère s'ajoute à `ville/ville.json`. Une station dont aucune porte n'est accessible, faute de quartier installé, est ignorée.
+Un quartier généré n'apporte pas ses stations : elles se dessinent à la main dans `src/jeu/metro.js` (tracé des lignes dans `lines`, en points de la ville ; salles et portes dans `plan`, avec `a: EAST` pour des quais est-ouest), et leur repère s'ajoute à `ville/ville.json`. Une station dont aucune porte n'est accessible, faute de quartier installé, est ignorée.
 
 ## Dans le jeu
 

@@ -28,7 +28,7 @@ function explore(way,g){
 
 test('every station within reach is there, with all its doors',()=>{
   assert.deepEqual([...new Set(stations.map(s=>s.name))].sort(),surveyed.map(m=>m.name).sort())
-  assert.deepEqual(stations.map(s=>entrances.filter(e=>e.st===s).length),[5,3,6,2,2,5,0,2])
+  assert.deepEqual(stations.map(s=>entrances.filter(e=>e.st===s).length),[5,3,6,2,2,5,0,2,1,3])
   for(const e of entrances){
     const near=surveyed.find(m=>m.name===e.st.name);assert.ok(dist(near,e)<260,e.name)
     assert.ok(e.sign,'sans totem : '+e.name)
@@ -140,9 +140,17 @@ test('one changes at Jean-Talon on foot, from the Orange line to a Blue train fo
   p.a=Math.PI;for(let t=0;t<9&&m.aboard!==null;t+=1/60)g.update(1/60,{...idle,up:true})
   assert.equal(m.station,fabre);assert.equal(m.name,'Quai Saint-Michel')
 })
+test('the Blue line runs on from Fabre to Outremont and Édouard-Montpetit, round its bends',()=>{
+  const blue=lines[1];assert.deepEqual(blue.stations.map(s=>s.name),['Édouard-Montpetit','Outremont','Jean-Talon','Fabre'])
+  for(const l of lines){
+    for(let i=1;i<l.track.length;i++)assert.ok(Math.abs(l.track[i].a-l.track[i-1].a)<.05,l.id+' : coude à '+l.track[i].x.toFixed()+' '+l.track[i].z.toFixed())
+    // Straight along the platforms, or the train would cut into them.
+    for(const s of l.stations)for(let d=-76;d<=76;d+=4){const q=s.local(at(s.s+d,0,l).x,at(s.s+d,0,l).z);assert.ok(Math.abs(q.x-s.c)<.05,s.name+' '+d+' '+q.x.toFixed(2));assert.ok(Math.abs(q.z-s.zAt(s.s+d))<.05,s.name)}
+  }
+})
 test('without its districts, a station and its line are left out',async()=>{
   const code="import('./src/jeu/metro.js').then(m=>console.log(JSON.stringify([m.stations.map(s=>s.name),m.trains(0).map(t=>t.line.id)])))"
-  const {stdout}=await promisify(execFile)(process.execPath,['-e',code],{env:{...process.env,SANS:'petite-patrie,rosemont'},cwd:new URL('..',import.meta.url)})
+  const {stdout}=await promisify(execFile)(process.execPath,['-e',code],{env:{...process.env,SANS:'petite-patrie,rosemont,outremont'},cwd:new URL('..',import.meta.url)})
   const [names,running]=JSON.parse(stdout);assert.deepEqual(names,['Sherbrooke','Mont-Royal','Laurier']);assert.deepEqual([...new Set(running)],['orange'])
 })
 test('the metro shuts out the street: no police, no summoned car, no accidental goals',()=>{

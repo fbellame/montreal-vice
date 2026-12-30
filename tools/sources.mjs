@@ -60,16 +60,28 @@ export async function osm(tileWanted,[south,west,north,east],date){
   return [...found.values()].sort((a,b)=>a.type<b.type?-1:a.type>b.type?1:a.id-b.id)
 }
 
+// From the province's own grid (NAD83, MTM zone 8), in metres, to degrees.
+export function degrees(x,y){
+  const a=6378137,f=1/298.257222101,e=f*(2-f),p=e/(1-e),q=(1-Math.sqrt(1-e))/(1+Math.sqrt(1-e))
+  const m=y/.9999/(a*(1-e/4-3*e*e/64-5*e**3/256))
+  const u=m+(1.5*q-27*q**3/32)*Math.sin(2*m)+(21*q*q/16-55*q**4/32)*Math.sin(4*m)+151*q**3/96*Math.sin(6*m)
+  const s=Math.sin(u),c=Math.cos(u),t=(s/c)**2,k=p*c*c,n=a/Math.sqrt(1-e*s*s),r=a*(1-e)/(1-e*s*s)**1.5,d=(x-304800)/(n*.9999)
+  const lat=u-n*s/c/r*(d*d/2-(5+3*t+10*k-4*k*k-9*p)*d**4/24),lon=(d-(1+2*t+k)*d**3/6)/c
+  return [lat*180/Math.PI,-73.5+lon*180/Math.PI]
+}
+
 // Public trees: [latitude, longitude, trunk diameter, Latin name].
 export async function trees([south,west,north,east]){
   const list=[]
   for(const file of [await download(TREES,'arbres.csv'),await download(OUTREMONT,'arbres-outremont.csv')]){
     let head=null
-    for await(const line of createInterface({input:createReadStream(file)})){
+    for await(const line of createInterface({input:createReadStream(file,file.pathname.includes('outremont')?'latin1':'utf8')})){
       const cells=split(line)
       if(!head){head=cells.map(c=>c.replace('\ufeff','').toLowerCase());continue}
-      const get=k=>cells[head.indexOf(k)],lat=Number(get('latitude')),lon=Number(get('longitude'))
-      if(lat>south&&lat<north&&lon>west&&lon<east)list.push([lat,lon,Number(get('dhp'))||0,get('essence_latin')||''])
+      // Outremont keeps its own list: decimal commas, capitals, and most often no degrees.
+      const get=k=>cells[head.indexOf(k)]||'',number=k=>Number(get(k).replace(',','.'))
+      let lat=number('latitude'),lon=number('longitude');if(!lat&&number('coord_x'))[lat,lon]=degrees(number('coord_x'),number('coord_y'))
+      const latin=get('essence_latin');if(lat>south&&lat<north&&lon>west&&lon<east)list.push([lat,lon,number('dhp')||0,latin.charAt(0)+latin.slice(1).toLowerCase()])
     }
     if(!['latitude','longitude','dhp'].every(k=>head.includes(k)))throw Error('Colonnes inattendues : '+head)
   }

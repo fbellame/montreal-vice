@@ -7,7 +7,7 @@ import {generator,delta} from './city.js'
 import {env,noise} from './materials.js'
 import {plate} from './props.js'
 import {crowd} from './fleet.js'
-import {stations,entrances,lines,turned,at,LENGTH,CAR,DOORS,DOOR,HALL,DECK,BED,TOP,LOW,EDGE,BACK,LANE,RUN,SIDE} from './metro.js'
+import {stations,entrances,lines,turned,at,LENGTH,CAR,DOORS,DOOR,HALL,DECK,BED,TOP,LOW,EDGE,BACK,LANE,RUN,SIDE,BEYOND} from './metro.js'
 
 const BLUE=0x0a5fb4,STEEL=0xa9adb0,INK=0x1b1d20,PALE=0xe9e7e0
 const label=(text,w=512,h=96,back='#15171a',front='#fff',size=.6)=>plate(text,w,h,(x,W,H)=>{x.fillStyle=back;x.fillRect(0,0,W,H);x.fillStyle=front;x.font='600 '+Math.round(H*size)+'px "Barlow Condensed"';x.textAlign='center';x.textBaseline='middle';x.fillText(text,W/2,H*.53,W-24)})
@@ -220,14 +220,20 @@ export function metroView(){
   // ——— Tunnels between the stations, in stretches the camera can cull
   for(const line of lines){
     if(!line.stations.length)continue
-    const {track,axis}=line,dark=paint('diffuseColor.rgb*=.8+.35*vnoise(vec2((p.x+p.z)*.5,p.y*1.4));',{tunnel:'p.'+axis}),r=generator(66),end=track.at(-1).s-8
-    let B=new Boxes(),L=new Boxes(),n=0
-    const flush=()=>{if(B.m.length)for(const m of [B.mesh(dark,cube,false),L.mesh(bright,cube,false)])if(m.count){m.position.y=line.dy;m.updateMatrix();scene.add(m)}B=new Boxes();L=new Boxes()}
+    // Lamps hang where the main coordinate of a stretch is a multiple of 18 m: the
+    // shader finds them again without knowing the line.
+    const {track}=line,dark={};for(const k of ['x','z'])dark[k]=paint('diffuseColor.rgb*=.8+.35*vnoise(vec2((p.x+p.z)*.5,p.y*1.4));',{tunnel:'p.'+k})
+    const axisOf=q=>Math.abs(Math.sin(q.a))>Math.SQRT1_2?'x':'z',r=generator(66)
+    // Trains turn round beyond the last stations: nothing to draw much further.
+    const start=Math.max(8,line.stations[0].s-BEYOND-200),end=Math.min(track.at(-1).s-8,line.stations.at(-1).s+BEYOND+200)
+    let B=new Boxes(),L=new Boxes(),n=0,axis='z'
+    const flush=()=>{if(B.m.length)for(const m of [B.mesh(dark[axis],cube,false),L.mesh(bright,cube,false)])if(m.count){m.position.y=line.dy;m.updateMatrix();scene.add(m)}B=new Boxes();L=new Boxes()}
     const gap=s=>Math.min(...line.stations.map(o=>Math.abs(s-o.s)))-LENGTH/2
-    for(let s=8;s<end;s+=6){
+    for(let s=start;s<end;s+=6){
       const d=gap(s+3);if(d<1)continue
       // Cut the last piece flush with the platform ends.
       const st=d<6&&line.stations.find(o=>Math.abs(s+3-o.s)<LENGTH/2+6),len=st?9.5:6.3,p=at(st?st.s+Math.sign(s+3-st.s)*(LENGTH/2+4.75):s+3,0,line)
+      if(axisOf(p)!==axis){flush();axis=axisOf(p)}
       const c=Math.cos(p.a),k=Math.sin(p.a),put=(x,y,w,h,color,d=len)=>B.add(p.x+c*x,y,p.z+k*x,w,h,d,color,-p.a)
       put(0,BED-.1,7,.2,0x6a665f);put(0,-8.6,7,.2,0x827d74);const tone=[0x8f8a80,0x86817a,0x989287][Math.floor(r()*3)]
       for(const o of [-1,1]){
@@ -236,7 +242,11 @@ export function metroView(){
       }
       if(++n%50===0)flush()
     }
-    for(const q of track)if(q.f%18===0&&gap(q.s)>2)for(const o of [-1,1])L.add(q.x+Math.cos(q.a)*o*3.34,-9.05,q.z+Math.sin(q.a)*o*3.34,.08,.16,.9,0xffe2ae,-q.a)
+    flush()
+    for(let i=1;i<track.length;i++){
+      const o=track[i-1],q=track[i],k=axisOf(q),m=Math.floor(Math.max(o[k],q[k])/18)*18;if(q.s<start||q.s>end||m<=Math.min(o[k],q[k])||gap(q.s)<=2)continue
+      const e=at(o.s+(q.s-o.s)*(m-o[k])/(q[k]-o[k]),0,line);for(const w of [-1,1])L.add(e.x+Math.cos(q.a)*w*3.34,-9.05,e.z+Math.sin(q.a)*w*3.34,.08,.16,.9,0xffe2ae,-q.a)
+    }
     flush()
   }
 

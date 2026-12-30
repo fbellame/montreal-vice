@@ -22,7 +22,7 @@ test('every sector and every building belongs to one district only',()=>{
 test('districts meet at the same junctions, at the same place',()=>{
   const J=new Map(sources.map(s=>[s.pack.id,junctions(s)])),shared=(a,b)=>[...J.get(a)].filter(([n])=>J.get(b).has(n))
   for(const a of J.keys())for(const b of J.keys())if(a<b)for(const [n,at] of shared(a,b))assert.equal(at,J.get(b).get(n),a+' / '+b+' '+n)
-  for(const [a,b,least] of [['mile-end','plateau',20],['mile-end','petite-patrie',5],['petite-patrie','plateau',8],['petite-patrie','rosemont',8],['plateau','rosemont',4]])assert.ok(shared(a,b).length>=least,a+' / '+b+' : '+shared(a,b).length)
+  for(const [a,b,least] of [['mile-end','plateau',20],['mile-end','petite-patrie',5],['petite-patrie','plateau',8],['petite-patrie','rosemont',8],['plateau','rosemont',4],['mile-end','outremont',10]])assert.ok(shared(a,b).length>=least,a+' / '+b+' : '+shared(a,b).length)
 })
 test('directions run across the whole city',()=>{
   const a=corner('Rue Saint-Viateur Ouest','Rue Waverly'),b=corner('Rue Beaubien Est','Rue Saint-Hubert'),c=corner('Rue Masson','10e Avenue'),d=corner('Rue Rachel Est','Avenue Papineau')

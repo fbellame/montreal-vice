@@ -4,7 +4,7 @@
 
 **[Jouer](https://fbellame.github.io/montreal-vice/)** · [Version hors ligne, un seul fichier](https://fbellame.github.io/montreal-vice/montreal-vice.html) (enregistre la page, puis ouvre-la d'un double-clic)
 
-Quatre quartiers d'un seul tenant : **Le Plateau, Mile End, La Petite-Patrie et Rosemont**. Près de 40 000 bâtiments, 54 000 arbres municipaux, les ruelles, les stations BIXI, le réseau cyclable, sept stations de métro sur deux lignes et la voie ferrée avec ses passages. Six missions, un taxi, dix bagels dorés par quartier et une police de une à cinq étoiles. En hiver, la chaussée glisse.
+Cinq quartiers d'un seul tenant : **Le Plateau, Mile End, Outremont, La Petite-Patrie et Rosemont**. Près de 44 000 bâtiments, 62 000 arbres municipaux, les ruelles, les stations BIXI, le réseau cyclable, neuf stations de métro sur deux lignes et la voie ferrée avec ses passages. Six missions, un taxi, dix bagels dorés par quartier et une police de une à cinq étoiles. En hiver, la chaussée glisse.
 
 Les façades, les intérieurs et la profondeur du métro et une partie des étages sont estimés. Les personnages et les missions sont fictifs.
 
