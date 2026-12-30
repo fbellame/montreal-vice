@@ -2,7 +2,7 @@
 // what one can walk on. No rendering here. Tracks and entrances come from
 // OpenStreetMap; the rooms in between are laid out by hand to join them.
 // Same metres as the city: −z is Montréal north, +x east.
-import {clamp,generator,post,indoors,nearestRoad,quartierAt,onArrival,beyond,LIMIT} from './city.js'
+import {clamp,generator,post,indoors,nearestRoad,quartierAt,onArrival,beyond,within,LIMIT} from './city.js'
 import {souterrain} from '#quartiers'
 import {lay,join} from './metro-plan.js'
 
@@ -226,6 +226,10 @@ export const entrances=stations.flatMap(st=>st.doors.map(([name,x,z,nx,nz,room,s
   if(st.own){const p=st.world(dx,dz),i=st.world(dx+ix,dz+iz);dx=p.x;dz=p.z;ix=i.x-p.x;iz=i.z-p.z}
   return {st,name,x,z,nx,nz,out:{x:x+nx*1.05,z:z+nz*1.05,a:Math.atan2(nx,-nz)},door:{x:dx,z:dz,ix,iz},in:{x:dx+ix*.9,z:dz+iz*.9,a:Math.atan2(ix,-iz)},enter:'Entrer au métro '+st.name,leave:'Sortir · '+name}
 }))
+// No outside staircase may come down in front of a door, from its own house or the next.
+onArrival(q=>{for(const e of entrances)if(quartierAt(e)===q)for(const k of [-2.6,0,2.6]){
+  const x=e.x-e.nx*.6-e.nz*k,z=e.z-e.nz*.6+e.nx*k;for(const b of q.buildings)if(Math.abs(b.x-x)<150&&Math.abs(b.z-z)<150&&within(b.p,x,z))b.bare=true
+}})
 // A sign post by every door, on whichever side leaves the way clear.
 onArrival(q=>{for(const e of entrances)if(!e.sign&&quartierAt(e)===q)for(const [k,o] of [[2.5,.8],[-2.5,.8],[3.4,.7],[-3.4,.7],[2.2,1.6],[-2.2,1.6]]){
   const x=e.x+e.nx*o-e.nz*k,z=e.z+e.nz*o+e.nx*k,r=nearestRoad({x,z},()=>true)

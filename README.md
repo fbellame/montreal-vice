@@ -4,7 +4,7 @@
 
 **[Jouer](https://fbellame.github.io/montreal-vice/)** · [Version hors ligne, un seul fichier](https://fbellame.github.io/montreal-vice/montreal-vice.html) (enregistre la page, puis ouvre-la d'un double-clic)
 
-Seize quartiers d'un seul tenant, tout autour du mont Royal : **Le Plateau, Mile End, Outremont, La Petite-Patrie, Rosemont, Villeray, Parc-Extension, Ville-Marie, Westmount, Côte-des-Neiges, Notre-Dame-de-Grâce, Hampstead, Côte-Saint-Luc, Montréal-Ouest, Mont-Royal et Le Sud-Ouest**. Près de 111 000 bâtiments, 172 000 arbres, une montagne qu'on gravit jusqu'à la croix, les ruelles, les stations BIXI, le réseau cyclable, quarante-cinq stations de métro sur quatre lignes et la voie ferrée avec ses passages. Six missions, un taxi, dix bagels dorés par quartier et une police de une à cinq étoiles. En hiver, la chaussée glisse.
+Dix-sept quartiers d'un seul tenant, tout autour du mont Royal : **Le Plateau, Mile End, Outremont, La Petite-Patrie, Rosemont, Villeray, Parc-Extension, Ville-Marie, Westmount, Côte-des-Neiges, Notre-Dame-de-Grâce, Hampstead, Côte-Saint-Luc, Montréal-Ouest, Mont-Royal, Le Sud-Ouest et Verdun**. Près de 119 000 bâtiments, 183 000 arbres, une montagne qu'on gravit jusqu'à la croix, les ruelles, les stations BIXI, le réseau cyclable, quarante-huit stations de métro sur quatre lignes et la voie ferrée avec ses passages. Six missions, un taxi, dix bagels dorés par quartier et une police de une à cinq étoiles. En hiver, la chaussée glisse.
 
 Les façades, les intérieurs et la profondeur du métro, le relief de la montagne et une partie des étages sont estimés, comme les arbres de rue des villes autonomes, qui n'ont pas d'inventaire public. Les autoroutes ne sont pas encore là. Les personnages et les missions sont fictifs.
 

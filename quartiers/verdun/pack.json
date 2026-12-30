@@ -1,0 +1,25 @@
+{
+  "id": "verdun",
+  "nom": "Verdun",
+  "secteurs": [
+    "Verdun-Centre",
+    "Desmarchais-Crawford"
+  ],
+  "departs": [
+    {
+      "nom": "La rue Wellington",
+      "lieu": [
+        "Rue Wellington",
+        "Rue de l'Église"
+      ]
+    }
+  ],
+  "auteurs": [
+    {
+      "github": "fbellame",
+      "modele": "claude-opus-5-6"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

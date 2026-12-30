@@ -193,9 +193,10 @@ function pickup(p,min,max){
   return best.q
 }
 function curb(p,min,max){
-  for(let i=0;i<400;i++){
-    const r=roads[Math.floor(Math.random()*roads.length)]
-    if(r.cls===5||!r.name||r.length<30)continue
+  // Draw among the streets around, however large the city.
+  const near=roads.filter(r=>r.cls!==5&&r.name&&r.length>=30&&dist(p,r.p[0])<max+r.length)
+  for(let i=0;i<400&&near.length;i++){
+    const r=near[Math.floor(Math.random()*near.length)]
     const q=along(r,r.length/2,1,r.width/2-1),d=dist(p,q)
     if(d>min&&d<max&&!beyond(q.x,q.z))return {x:q.x,z:q.z,name:r.name}
   }

@@ -178,7 +178,7 @@ for(const m of missions)test('mission « '+m.name+' » can be completed',()=>{
 test('taxi: the way to the client starts ahead, and one is told to stop',()=>{
   let behind=0
   for(let i=0;i<20;i++){
-    const g=new Game();g.jobs.toggleTaxi();const t=g.jobs.taxi,way=city.route(g.player,t.from);assert.equal(g.jobs.waiting[0],t.client)
+    const g=new Game();g.jobs.toggleTaxi();const t=g.jobs.taxi,way=city.route(g.player,t.from);assert.ok(dist(g.player,t.from)>=90,'client sur place');assert.equal(g.jobs.waiting[0],t.client)
     const q=way.find(q=>dist(q,g.player)>12);if(q&&Math.abs(city.delta(city.bearing(g.player,q),g.player.a))>1.6)behind++
     assert.equal(g.jobs.text,'Suis les flèches')
     Object.assign(g.player,{x:t.from.x,z:t.from.z,speed:0});assert.match(g.jobs.text,/Arrête-toi/);g.jobs.update(.01);assert.equal(t.rider,true);assert.equal(g.said.name,'Client')

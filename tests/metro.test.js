@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {Game} from '../src/jeu/game.js'
-import {pushDisc,indoors,nearestRoad,metro as surveyed,dist} from '../src/jeu/city.js'
+import {pushDisc,indoors,nearestRoad,metro as surveyed,dist,buildings,within} from '../src/jeu/city.js'
 import {souterrain} from '#quartiers'
 import {stations,entrances,Metro,floorAt,at,trains,lines,PERIOD,DECK,HALL,EDGE,SIDE,CAR} from '../src/jeu/metro.js'
 
@@ -30,7 +30,7 @@ function explore(way,g){
 test('every station within reach is there, with all its doors',()=>{
   assert.deepEqual([...new Set(stations.map(s=>s.name))].sort(),surveyed.map(m=>m.name).sort())
   assert.deepEqual(stations.map(s=>entrances.filter(e=>e.st===s).length),[5,3,6,2,2,5,0,2,1,3,2,1,2,7,0,0,...souterrain.stations.map(s=>s.portes.length)])
-  assert.equal(new Set(stations.map(s=>s.name)).size,45)
+  assert.equal(new Set(stations.map(s=>s.name)).size,48)
   for(const e of entrances){
     const near=surveyed.find(m=>m.name===e.st.name);assert.ok(dist(near,e)<260,e.name)
     assert.ok(e.sign,'sans totem : '+e.name)
@@ -175,12 +175,15 @@ test('the Blue line runs on from Fabre to Outremont and Édouard-Montpetit, roun
 test('the Orange and Green lines call at every station of the installed city, in order',()=>{
   const names=id=>lines.find(l=>l.id===id).stations.map(s=>s.name)
   assert.deepEqual(names('orange'),['De La Savane','Namur','Plamondon','Côte-Sainte-Catherine','Snowdon','Villa-Maria','Vendôme','Place-Saint-Henri','Lionel-Groulx','Georges-Vanier','Lucien-L’Allier','Bonaventure','Square-Victoria-OACI','Place-d’Armes','Champ-de-Mars','Berri-UQAM','Sherbrooke','Mont-Royal','Laurier','Rosemont','Beaubien','Jean-Talon','Jarry','Crémazie'])
-  assert.deepEqual(names('verte'),['Angrignon','Monk','Jolicoeur','Charlevoix','Lionel-Groulx','Atwater','Guy-Concordia','Peel','McGill','Place-des-Arts','Saint-Laurent','Berri-UQAM','Beaudry','Papineau','Frontenac'])
+  assert.deepEqual(names('verte'),['Angrignon','Monk','Jolicoeur','Verdun','De l’Église','LaSalle','Charlevoix','Lionel-Groulx','Atwater','Guy-Concordia','Peel','McGill','Place-des-Arts','Saint-Laurent','Berri-UQAM','Beaudry','Papineau','Frontenac'])
 })
 test('without its districts, a station and its line are left out',async()=>{
   const code="import('./src/jeu/metro.js').then(m=>console.log(JSON.stringify([m.stations.map(s=>s.name),m.trains(0).map(t=>t.line.id)])))"
-  const {stdout}=await promisify(execFile)(process.execPath,['-e',code],{env:{...process.env,SANS:'petite-patrie,rosemont,outremont,parc-extension,villeray,ville-marie,cote-des-neiges,mont-royal,westmount,notre-dame-de-grace,hampstead,cote-saint-luc,montreal-ouest,sud-ouest'},cwd:new URL('..',import.meta.url)})
+  const {stdout}=await promisify(execFile)(process.execPath,['-e',code],{env:{...process.env,SANS:'petite-patrie,rosemont,outremont,parc-extension,villeray,ville-marie,cote-des-neiges,mont-royal,westmount,notre-dame-de-grace,hampstead,cote-saint-luc,montreal-ouest,sud-ouest,verdun'},cwd:new URL('..',import.meta.url)})
   const [names,running]=JSON.parse(stdout);assert.deepEqual(names,['Sherbrooke','Mont-Royal','Laurier']);assert.deepEqual([...new Set(running)],['orange'])
+})
+test('no staircase comes down in front of a door',()=>{
+  for(const e of entrances)for(const b of buildings)if(Math.abs(b.x-e.x)<150&&Math.abs(b.z-e.z)<150&&within(b.p,e.x-e.nx*.6,e.z-e.nz*.6))assert.ok(b.bare,e.st.name+' '+e.name)
 })
 test('the metro shuts out the street: no police, no summoned car, no accidental goals',()=>{
   const g=quiet(),e=entrances[0],p=onFoot(g,e.out);g.heat=1;g.interact();assert.equal(g.metro,null);g.heat=0;g.interact();assert.ok(g.metro)

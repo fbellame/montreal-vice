@@ -13,11 +13,11 @@ const {buildings,roads,pushDisc,indoors,nearestRoad,beyond,LIMIT,clamp}=city
 const WANTED={
   orange:{ref:'2',avant:['De La Savane','Namur','Plamondon','Côte-Sainte-Catherine','Snowdon','Villa-Maria','Vendôme','Place Saint-Henri','Lionel-Groulx','Georges-Vanier','Lucien-L\'Allier','Bonaventure','Square-Victoria-OACI','Place d’Armes','Champ-de-Mars'],apres:['Jarry','Crémazie']},
   bleue:{ref:'5',avant:['Snowdon','Côte-des-Neiges','Université-de-Montréal'],apres:[]},
-  verte:{ref:'1',avant:['Angrignon','Monk','Jolicoeur','Charlevoix','Lionel-Groulx','Atwater','Guy-Concordia','Peel','McGill','Place-des-Arts','Saint-Laurent'],apres:['Beaudry','Papineau','Frontenac']}
+  verte:{ref:'1',avant:['Angrignon','Monk','Jolicoeur','Verdun','De l\'Église','LaSalle','Charlevoix','Lionel-Groulx','Atwater','Guy-Concordia','Peel','McGill','Place-des-Arts','Saint-Laurent'],apres:['Beaudry','Papineau','Frontenac']}
 }
 // Metres of city between which the hand-drawn part of each line runs.
 const HAND={orange:[[-38.8,2607.2],[-65,-3400]],bleue:[[-3013,-1058],null],verte:[[-250.1,2002.8],[385,1991.1]]}
-const NAMES={'Place Saint-Henri':'Place-Saint-Henri','Place d’Armes':'Place-d’Armes','Lucien-L\'Allier':'Lucien-L’Allier'}
+const NAMES={'De l\'Église':'De l’Église','Place Saint-Henri':'Place-Saint-Henri','Place d’Armes':'Place-d’Armes','Lucien-L\'Allier':'Lucien-L’Allier'}
 const SPAN=95,EASE=150,TAIL=650
 const r1=v=>Math.round(v*10)/10,r3=v=>Math.round(v*1000)/1000,hypot=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const els=await subway(ville.date),spot=e=>e.lat?project(e.lat,e.lon):project((e.bounds.minlat+e.bounds.maxlat)/2,(e.bounds.minlon+e.bounds.maxlon)/2)
