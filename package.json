@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "node --test",
     "quartier": "node tools/quartier.mjs",
+    "pack": "node tools/pack.mjs",
     "nouveau": "node tools/nouveau.mjs",
     "lieux": "node tools/lieux.mjs",
     "check": "node tools/check.mjs",

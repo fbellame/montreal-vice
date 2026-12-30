@@ -8,9 +8,10 @@ import '@fontsource/yellowtail'
 import './style.css'
 import {Game,missions,paints,treasures,short,dist} from './game.js'
 import {nearestRoad,nodes,quartiers,tend,work,ready} from './city.js'
-import {start} from './missions.js'
+import {start,corners} from './missions.js'
 import {title} from './title.js'
-import {packs,prive,refused,turn,onFail} from './packs.js'
+import {packs,prive,mine,refused,turn,onFail} from './packs.js'
+import {add,remove} from './mine.js'
 import {audio,wake,sound,state,toggle,tryOut,tune,fx} from '../audio.js'
 import {metres} from './gps.js'
 import {carte} from './carte-view.js'
@@ -25,6 +26,12 @@ let until=0,open='title',tab='map',photo=false,look=0,drag=null,last=performance
 // The district one starts in has to stand before the game does.
 const KEY='montreal-vice:v1'
 let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch{}
+// A pack just added that has a place to begin moves the hideout there, once.
+const FRESH='montreal-vice:nouveau'
+try{
+  const id=sessionStorage.getItem(FRESH);sessionStorage.removeItem(FRESH)
+  if(saved&&id&&packs.some(p=>p.id===id&&p.manifest.depart===corners)){saved.home={...start,set:false};localStorage.setItem(KEY,JSON.stringify(saved))}
+}catch{}
 const num=(v,max=1e9)=>Number.isFinite(v)&&v>=0&&v<=max
 const asleep=q=>{until=performance.now()+4000;el('toast').textContent='Chargement impossible : '+q.nom+'. Nouvel essai…';el('toast').className='warn';el('toast').hidden=false}
 async function settle(p){while(!ready(p)){tend(p,asleep);work(40);await new Promise(r=>setTimeout(r))}}
@@ -58,7 +65,12 @@ if(saved?.suivi)game.follow(game.jobs.available.find(m=>m.id===saved.suivi)||nul
 const draw=view(game),canvas=document.querySelector('body>canvas')
 
 // ——— Title screen
-const front=title({game,draw,start,saved,prive,play:()=>{
+const broken=mine.map(m=>refused.find(r=>r.id===m.id&&r.why!=='coupé')).find(Boolean),there=mine.filter(m=>packs.some(p=>p.added&&p.id===m.id&&!p.failed))
+const note=broken?broken.nom+' ne marche pas : '+broken.why:there.length?there.map(m=>'✓ '+m.nom).join(' · '):'N’ajoute que des packs de confiance'
+const front=title({game,draw,start,saved,prive,note,add:async file=>{
+  const {id}=await add(file);turn(id,true);try{sessionStorage.setItem(FRESH,id)}catch{}
+  location.reload()
+},play:()=>{
   // The bars of a phone's browser take a third of the picture.
   wake();if(tactile())document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch?.(()=>{})
   open=null;game.showcase=false;el('title').hidden=true;el('hud').hidden=false;draw.warm();last=performance.now();document.activeElement?.blur()
@@ -117,9 +129,10 @@ function panel(){
     set('Saison','season',['Été','Automne','Hiver']);set('Lumière','sky',['Cycle','Jour','Fin du jour','Nuit'])
     // Packs: what is in the game, and what was left out.
     const flip=(id,on)=>button(on?'Activer':'Couper',()=>{save();turn(id,on);location.reload()})
+    const drop=id=>mine.some(m=>m.id===id)?[button('Retirer',async()=>{save();await remove(id);location.reload()})]:[]
     const title=document.createElement('strong');title.textContent='Packs';title.className='packs';box.append(title)
-    for(const p of packs)if(!p.failed)box.append(row(p.nom,[p.prive?'Privé':'',[p.manifest.auteurs].flat().filter(Boolean).map(a=>a.github||a.nom||a).join(', ')].filter(Boolean).join(' · '),flip(p.id,false)))
-    for(const r of refused)box.append(row(r.nom,r.why==='coupé'?'Coupé':'Ne marche pas : '+r.why,...(r.id.includes('/')?[]:[flip(r.id,r.why==='coupé')])))
+    for(const p of packs)if(!p.failed)box.append(row(p.nom,[p.prive?'Privé':'',[p.manifest.auteurs].flat().filter(Boolean).map(a=>a.github||a.nom||a).join(', ')].filter(Boolean).join(' · '),flip(p.id,false),...drop(p.id)))
+    for(const r of refused)box.append(row(r.nom,r.why==='coupé'?'Coupé':'Ne marche pas : '+r.why,...(r.id.includes('/')?[]:[flip(r.id,r.why==='coupé'),...drop(r.id)])))
     const s=document.createElement('small');s.textContent='Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics et limites des quartiers (CC BY 4.0). Contacts et missions fictifs.';box.append(s)
   }else{
     const d=document.createElement('dl');for(const [k,v] of tactile()?gestures:[['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['G','GPS vers la mission la plus proche ; encore G pour la suivante'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Musique : l’autre station, ou aucune'],['V','Couper ou remettre le son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}

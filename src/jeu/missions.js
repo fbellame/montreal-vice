@@ -16,8 +16,9 @@ export function place(l){
 }
 
 // Where a new game begins, and the default hideout. A private pack may move it.
-export const corners=packs.findLast(p=>p.prive&&p.manifest.depart)?.manifest.depart||['Avenue du Mont-Royal Est','Rue Rivard']
-export const start=place(corners)
+const usual=['Avenue du Mont-Royal Est','Rue Rivard'],mover=packs.findLast(p=>p.prive&&p.manifest.depart)
+export let corners=mover?.manifest.depart||usual,start
+try{start=place(corners)}catch(e){if(!mover)throw e;refused.push({id:mover.id+'/départ',nom:mover.nom,why:e.message});start=place(corners=usual)}
 // Where else to begin: each district offers a few corners, "departs" in its pack.json.
 export const departures=[]
 for(const p of quartiers)for(const d of p.departs)try{departures.push({title:d.nom,...place(d.lieu)})}

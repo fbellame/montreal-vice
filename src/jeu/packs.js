@@ -45,6 +45,8 @@ for(const p of list)if(p.code)try{p.hooks=(await p.code()).default||{}}catch(e){
 for(const p of list){const id=p.needs.find(id=>known.get(id).failed);if(id)fail(p,Error('le pack « '+id+' », dont il a besoin, est en panne'))}
 
 export const packs=list.filter(p=>!p.failed)
-export const prive=packs.some(p=>p.prive)
+// Built into this copy of the game, as opposed to added in this browser.
+export const prive=packs.some(p=>p.prive&&!p.added)
+export const mine=found.filter(p=>p.added).map(p=>({id:p.dossier,nom:p.manifest.nom||p.dossier}))
 // Corrections to buildings, over those of the districts.
 export const retouches=Object.assign({},...packs.map(p=>p.retouches))

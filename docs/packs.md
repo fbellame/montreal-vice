@@ -183,6 +183,8 @@ Un pack peut rester sur ton ordinateur et utiliser la même API. Crée `packs.lo
 | `npm run build:prive` | Oui : un seul fichier, `prive/montreal-vice-prive.html`, lui aussi ignoré par git |
 | `npm run build` | **Jamais** : c'est ce qui va en ligne |
 
+Pour jouer avec ton pack sur le site, au téléphone comme à l'ordinateur, `npm run pack -- ../mes-packs/chez-moi` en fait un seul fichier, `prive/chez-moi.json`. Sur l'écran titre, touche « Ajouter mon pack » et choisis-le. Il reste dans ce navigateur et n'est envoyé nulle part. Le menu M, onglet Réglages, permet de le retirer. N'ajoute que des packs de confiance : leur code s'exécute dans la page.
+
 Avec `npm run dev`, le menu M offre aussi « Sauter là » à côté de chaque mission : tu arrives tout de suite devant le contact.
 
 Un pack privé peut choisir le départ de la partie : `"depart": ["Rue A", "Rue B"]` dans `pack.json`.

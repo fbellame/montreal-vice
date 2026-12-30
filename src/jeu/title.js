@@ -21,7 +21,7 @@ export function choices(home,start){
   for(const c of [{title:home.set?'Ta planque':'',...home},{title:'Le départ habituel',...start},...departures])if(!list.some(o=>dist(o,c)<30))list.push(c)
   return list
 }
-export function title({game,start,saved,prive,play,draw}){
+export function title({game,start,saved,prive,play,draw,note,add}){
   const root=el('title'),veil=el('veil'),list=choices(game.home,start)
   let at=0,arriving=0,leaving=0,hover=null
   const self={mapped:false,play}
@@ -56,7 +56,7 @@ export function title({game,start,saved,prive,play,draw}){
     else if(spot&&(k==='ArrowLeft'||k==='KeyA'||k==='KeyQ'))turn(-1)
     else if(spot&&(k==='ArrowRight'||k==='KeyD'))turn(1)
     else if(spot&&k==='KeyM')map()
-    else if(!spot&&(k==='ArrowUp'||k==='ArrowDown'))(document.activeElement===el('resume')?el('depart'):el('resume')).focus()
+    else if(!spot&&(k==='ArrowUp'||k==='ArrowDown')){const l=[...el('first').querySelectorAll('button')];l[(l.indexOf(document.activeElement)+(k==='ArrowDown'?1:-1)+l.length)%l.length].focus()}
     else if((k==='Enter'||k==='Space'||k==='KeyE')&&!e.repeat){const b=document.activeElement;(root.contains(b)&&b.tagName==='BUTTON'&&b.offsetParent?b:spot?el('leave'):el('resume')).click()}
     else return
     e.preventDefault()
@@ -75,6 +75,13 @@ export function title({game,start,saved,prive,play,draw}){
   root.addEventListener('pointerdown',e=>{slide=e.clientX})
   root.addEventListener('pointerup',e=>{const d=slide===null?0:e.clientX-slide;slide=null;if(root.dataset.stage==='spot'&&Math.abs(d)>50)turn(d<0?1:-1)})
   el('resume').onclick=play;el('depart').onclick=()=>{say();stage('spot')};el('before').onclick=()=>turn(-1);el('after').onclick=()=>turn(1)
+  // A phone hands over the file itself; the page then starts again with the pack in.
+  el('add-note').textContent=note;el('add-pack').onclick=()=>el('pack-file').click()
+  el('pack-file').onchange=async e=>{
+    const file=e.target.files[0];e.target.value='';if(!file)return
+    el('add-note').textContent='Un instant…'
+    try{await add(file)}catch(e){el('add-note').textContent=e.message}
+  }
   el('leave').onclick=leave;el('point').onclick=map;el('back').onclick=el('map-back').onclick=back
   return self
 }

@@ -20,6 +20,7 @@ export const sources=Object.keys(rues).sort().map(path=>{
 // Packs: any folder in packs/, and districts that bring more than a map. Code is
 // imported one pack at a time, so that a broken one does not take the rest down.
 import prives from 'virtual:packs-prives'
+import {added} from './mine.js'
 const all={
   manifest:import.meta.glob(['../../packs/*/pack.json','../../quartiers/*/pack.json'],{eager:true,import:'default'}),
   missions:import.meta.glob(['../../packs/*/missions.json','../../quartiers/*/missions.json'],{eager:true,import:'default'}),
@@ -32,4 +33,4 @@ export const packs=[...Object.keys(all.manifest).sort().map(path=>{
   const at=(kind,file)=>all[kind][path.replace('pack.json',file)]
   const own=path.replace('pack.json','assets/'),assets=Object.fromEntries(Object.entries(all.files).filter(([f])=>f.startsWith(own)).map(([f,url])=>[f.slice(own.length),url]))
   return {assets,dossier:path.split('/').at(-2),quartier:path.includes('/quartiers/'),manifest:all.manifest[path],missions:at('missions','missions.json'),retouches:at('retouches','retouches.json'),code:at('code','index.js'),vue:at('vue','view.js')}
-}).filter(p=>!p.quartier||p.missions||p.code||p.vue),...prives]
+}).filter(p=>!p.quartier||p.missions||p.code||p.vue),...prives,...await added()]

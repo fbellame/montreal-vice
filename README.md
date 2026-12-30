@@ -40,6 +40,7 @@ npm run dev      # http://localhost:5173
 npm test
 npm run build    # dist/ : le site et montreal-vice.html
 npm run build:prive   # prive/ : avec tes packs privés, en un seul fichier
+npm run pack -- dossier   # un pack privé en un fichier, pour « Ajouter mon pack »
 ```
 
 Dans la console, en développement : `play()`, `game`, `draw`.
