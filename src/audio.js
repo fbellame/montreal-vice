@@ -1,33 +1,77 @@
 // All sounds are synthesized locally after the first gesture.
-let ctx,main,motor,siren,muted=false
-function voice(shape,hz,vol){
+// Two buses, so that music and noises each have their own volume.
+let ctx,main,effects,music,motor,growl,siren
+const KEY='montreal-vice:son'
+export const audio={muted:false,music:.7,effects:.8}
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o)for(const k in audio)if(typeof o[k]===typeof audio[k]&&(k==='muted'||o[k]>=0&&o[k]<=1))audio[k]=o[k]}catch{}
+// A phone's speaker plays nothing below 200 Hz or so: it needs higher notes.
+const small=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
+function voice(shape,hz,vol,bus=effects){
   const wave=ctx.createOscillator(),gain=ctx.createGain()
   wave.type=shape;wave.frequency.value=hz;gain.gain.value=vol
-  wave.connect(gain);gain.connect(main);wave.start()
+  wave.connect(gain);gain.connect(bus);wave.start()
   return {wave,gain:gain.gain,hz:wave.frequency}
 }
-export function wake(){
-  if(ctx){if(ctx.state==='suspended')ctx.resume();return}
-  if(!window.AudioContext)return
-  ctx=new AudioContext()
-  main=ctx.createGain();main.gain.value=.38;main.connect(ctx.destination)
-  motor=voice('triangle',45,0);siren=voice('sine',520,0)
+// iPhones silence web pages with the ring switch, unless the page says it is a player.
+let hush=null
+function session(){
+  if(navigator.audioSession){try{navigator.audioSession.type=audio.muted?'ambient':'playback'}catch{}return}
+  if(!/iP(hone|ad|od)/.test(navigator.userAgent))return
+  if(!hush){
+    const n=800,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0))
+    w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true)
+    hush=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));hush.loop=true
+  }
+  if(audio.muted||document.hidden)hush.pause();else hush.play().catch(()=>{})
 }
-export function toggle(){muted=!muted;return muted}
-export function sound(game,paused){
+export function wake(){
+  if(ctx){if(ctx.state!=='running'){session();ctx.resume().catch(()=>{})}return}
+  const Context=window.AudioContext||window.webkitAudioContext
+  if(!Context)return
+  session();ctx=new Context()
+  const limit=ctx.createDynamicsCompressor();limit.threshold.value=-14;limit.ratio.value=6;limit.connect(ctx.destination)
+  main=ctx.createGain();main.gain.value=0;main.connect(limit)
+  effects=ctx.createGain();effects.connect(main);music=ctx.createGain();music.gain.value=0;music.connect(main)
+  motor=voice('triangle',45,0);siren=voice('sine',520,0)
+  const soft=ctx.createBiquadFilter();soft.type='lowpass';soft.frequency.value=900;soft.connect(effects)
+  growl=voice('sawtooth',135,0,soft)
+  if(ctx.state!=='running')ctx.resume().catch(()=>{})
+}
+// Phones only let a sound start as a finger lifts, and stop everything after a
+// call or a look at another app: every gesture is a chance to start again.
+if(typeof addEventListener==='function'&&typeof document!=='undefined'){
+  for(const e of ['pointerup','touchend','click','keydown'])addEventListener(e,wake,{capture:true,passive:true})
+  document.addEventListener('visibilitychange',()=>{if(ctx){session();if(!document.hidden)ctx.resume().catch(()=>{})}})
+}
+// off, blocked or on: what the settings page tells.
+export const state=()=>audio.muted?'off':ctx?.state==='running'?'on':'blocked'
+export function tune(change){
+  Object.assign(audio,change);try{localStorage.setItem(KEY,JSON.stringify(audio))}catch{}
+  if(ctx)session()
+}
+export function toggle(){tune({muted:!audio.muted});wake();return audio.muted}
+// paused: the street is silent, but the music goes on if one asks (the menu).
+export function sound(game,paused,tuning=false){
   if(!ctx)return
   let now=ctx.currentTime,v=Math.abs(game.player.speed)
-  main.gain.setTargetAtTime(muted||paused||document.hidden?0:.4,now,.04)
-  if(!paused)radio(game,now)
+  main.gain.setTargetAtTime(audio.muted||document.hidden||paused&&!tuning?0:small?1.9:.6,now,.04)
+  effects.gain.setTargetAtTime(paused&&now>trial?0:audio.effects**1.5*1.4,now,.04)
+  music.gain.setTargetAtTime(audio.music**1.5*(game.car||tuning?1.5:.9),now,.15)
+  if(!paused||tuning)radio(game,now);else next=0
   const flying=game.ops.flying
   const rail=game.rail||0 // speed of the metro one rides
-  motor.hz.setTargetAtTime(rail?38+rail*2.6:flying?56+v*.35:43+v*1.55+v%11*3.7,now,.085)
+  const hz=rail?38+rail*2.6:flying?56+v*.35:43+v*1.55+v%11*3.7,on=rail||flying||game.car&&v>.1
+  motor.hz.setTargetAtTime(hz,now,.085);growl.hz.setTargetAtTime(hz*(small?4:2),now,.085)
   motor.gain.setTargetAtTime(rail?.05+rail*.0022:flying?.098+.033*Math.sin(game.clock*67):game.car&&v>.1?.082+v*.0022:0,now,.09)
+  growl.gain.setTargetAtTime(on?(small?.075:.012)+v*.0006:0,now,.09)
   siren.gain.setTargetAtTime(game.heat&&!game.inside?.039:0,now,.12)
   siren.hz.setTargetAtTime(620+Math.sin(game.clock*6)*172,now,.06)
 }
+// A few notes on demand, even with the game paused.
+let trial=0
+export function tryOut(){wake();if(!ctx)return;trial=ctx.currentTime+1.2;effects.gain.setTargetAtTime(audio.effects**1.5*1.4,ctx.currentTime,.01);main.gain.setTargetAtTime(audio.muted?0:small?1.9:.6,ctx.currentTime,.01);setTimeout(()=>fx('win'),60)}
 export function fx(kind){
-  if(!ctx||muted)return
+  if(!ctx||audio.muted)return
   if(kind==='horn'||kind==='bump'){
     const horn=kind==='horn',t=ctx.currentTime
     for(const pitch of horn?[349,440]:[118]){
@@ -66,15 +110,15 @@ export function fx(kind){
 let step=0,next=0,station=0
 function radio(game,now){
   const channel=game.ops.radio
-  if(!channel||(!game.car&&!game.ops.flying)||muted||document.hidden){next=0;return}
+  if(!channel||!audio.music||audio.muted||document.hidden||ctx.state!=='running'){next=0;return}
   if(channel!==station||next<now-.15){station=channel;step=0;next=now}
   const latin=channel===2,interval=60/(latin?104:121)/4
-  while(next<now+.09){
+  while(next<now+.16){
     const beat=step%16,bar=Math.floor(step/16)%4
     const base=(latin?[38,41,36,43]:[33,29,36,31])[bar]
     const chord=[0,bar===0||latin&&bar===3?3:4,7,12,14,19]
     const play=(type,midi,volume,length,kick=false)=>{
-      const f=440*2**((midi-69)/12),note=voice(type,f,0)
+      const f=440*2**((midi-69)/12),note=voice(type,f,0,music)
       note.gain.setValueAtTime(.0001,next)
       note.gain.linearRampToValueAtTime(volume,next+.009)
       note.gain.exponentialRampToValueAtTime(.0001,next+length)
@@ -84,7 +128,10 @@ function radio(game,now){
     if(beat%4===0||latin&&beat===11)play('sine',51,.25,.22,true)
     if(beat%4===2)play('triangle',105,.026,.048)
     if(beat%8===4)play('triangle',63,.073,.115,true)
-    if((latin?[0,3,7,10,12]:[0,2,6,8,10,14]).includes(beat))play('triangle',base+(beat===10?12:0),.139,.37)
+    if((latin?[0,3,7,10,12]:[0,2,6,8,10,14]).includes(beat)){
+      play('triangle',base+(beat===10?12:0),.139,.37)
+      if(small)play('triangle',base+24+(beat===10?12:0),.09,.3)
+    }
     if((latin?[2,6,9,14]:[0,6,12]).includes(beat)){
       for(const n of chord.slice(0,3))play('sine',base+24+n,.045,latin?.32:.75)
     }

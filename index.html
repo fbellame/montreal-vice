@@ -21,7 +21,7 @@ setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération g
   <div id="touch">
     <div id="stick"><i></i></div>
     <p id="hint-0" hidden></p><p id="hint-1" hidden></p>
-    <div id="utils"><button data-tap="KeyM"><svg viewBox="0 0 24 24"><path d="M3 6l6-2.5 6 2.5 6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5" class="trait"/></svg><span>Carte</span></button><button data-tap="KeyG" id="u-gps"><svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.500 21z"/></svg><span>GPS</span></button><button data-tap="KeyT" id="u-taxi"><svg viewBox="0 0 24 24"><path d="M9 3h6v3h2l2.500 5H21v7h-2v2h-3v-2H8v2H5v-2H3v-7h1.500L7 6h2zM8.300 8 7 11h10l-1.300-3z" fill-rule="evenodd"/></svg><span>Taxi</span></button><button data-tap="KeyR" id="u-car"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.600-5.900M20 3v5h-5" class="trait"/></svg><span></span></button></div>
+    <div id="utils"><button data-tap="KeyM"><svg viewBox="0 0 24 24"><path d="M3 6l6-2.5 6 2.5 6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5" class="trait"/></svg><span>Carte</span></button><button data-tap="KeyG" id="u-gps"><svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.500 21z"/></svg><span>GPS</span></button><button data-tap="KeyT" id="u-taxi"><svg viewBox="0 0 24 24"><path d="M9 3h6v3h2l2.500 5H21v7h-2v2h-3v-2H8v2H5v-2H3v-7h1.500L7 6h2zM8.300 8 7 11h10l-1.300-3z" fill-rule="evenodd"/></svg><span>Taxi</span></button><button data-tap="KeyR" id="u-car"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.600-5.900M20 3v5h-5" class="trait"/></svg><span></span></button><button data-tap="KeyV" data-sound><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13" class="trait waves"/><path d="m16.5 9 5 6M21.5 9l-5 6" class="trait cross"/></svg><span>Son</span></button></div>
     <button id="act" data-tap="KeyE" hidden></button>
     <button class="b-gas" data-hold="gas" data-car="Gaz" data-bike="Pédaler"><svg viewBox="0 0 24 24"><path d="M12 4 5 12h4v8h6v-8h4z"/></svg><span></span></button>
     <button class="b-brake" data-hold="brake" data-car="Frein" data-bike="Frein"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg><span></span></button>
@@ -93,6 +93,7 @@ setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération g
   <div id="panel"></div>
   <nav role="tablist"><button data-tab="map">Carte</button><button data-tab="garage">Garage</button><button data-tab="options">Réglages</button><button data-tab="keys">Touches</button></nav>
   <output id="purse"></output>
+  <button id="hush" class="pad" data-sound title="Son (V)"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13" class="trait waves"/><path d="m16.5 9 5 6M21.5 9l-5 6" class="trait cross"/></svg></button>
   <button id="continue" class="pad" aria-label="Reprendre" title="Reprendre (M)"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" class="trait"/></svg></button>
 </section>
 <script type="module" src="/src/jeu/main.js"></script>

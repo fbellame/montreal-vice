@@ -11,7 +11,7 @@ import {nearestRoad,nodes,quartiers,tend,work,ready} from './city.js'
 import {start} from './missions.js'
 import {title} from './title.js'
 import {packs,prive,refused,turn,onFail} from './packs.js'
-import {wake,sound,toggle,fx} from '../audio.js'
+import {audio,wake,sound,state,toggle,tryOut,tune,fx} from '../audio.js'
 import {metres} from './gps.js'
 import {carte} from './carte-view.js'
 import {touch} from './touch-view.js'
@@ -21,7 +21,7 @@ import {view} from './view.js'
 // Fonts are a nicety: never hold the game up for them.
 await Promise.race([Promise.all(['500 12px "Barlow Condensed"','600 34px "Barlow Condensed"','700 12px "Barlow Condensed"','700 30px Barlow','34px "Racing Sans One"','32px Yellowtail'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,3000))])
 await new Promise(r=>setTimeout(r,30))
-let until=0,open='title',tab='map',photo=false,look=0,drag=null,last=performance.now(),mute=false
+let until=0,open='title',tab='map',photo=false,look=0,drag=null,last=performance.now()
 // The district one starts in has to stand before the game does.
 const KEY='montreal-vice:v1'
 let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch{}
@@ -60,8 +60,8 @@ const draw=view(game),canvas=document.querySelector('body>canvas')
 // ——— Title screen
 const front=title({game,draw,start,saved,prive,play:()=>{
   // The bars of a phone's browser take a third of the picture.
-  if(tactile())document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch?.(()=>{})
-  wake();open=null;game.showcase=false;el('title').hidden=true;el('hud').hidden=false;draw.warm();last=performance.now();document.activeElement?.blur()
+  wake();if(tactile())document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch?.(()=>{})
+  open=null;game.showcase=false;el('title').hidden=true;el('hud').hidden=false;draw.warm();last=performance.now();document.activeElement?.blur()
   if(location.hash!=='#nue')game.message('Bienvenue à Montréal')
 }})
 const play=front.play
@@ -91,6 +91,18 @@ function panel(){
       row('Sac de bagels','Douze bagels de la veille',button('40 $',buy(40,()=>game.ammo+=12))))
   }else if(tab==='options'){
     const set=(title,key,names)=>{const d=document.createElement('div');d.className='choice';names.forEach((n,i)=>d.append(button(n,()=>game[key]=i,game[key]===i?'on':'')));box.append(row(title,''),d)}
+    // Sound first: what one looks for most often.
+    const level=(title,key)=>{
+      const l=document.createElement('label'),t=document.createElement('strong'),o=document.createElement('output'),r=document.createElement('input');l.className='slide';t.textContent=title
+      const say=()=>{o.textContent=audio[key]?Math.round(audio[key]*100)+' %':'Coupé'};Object.assign(r,{type:'range',min:0,max:100,step:5});r.value=Math.round(audio[key]*100)
+      r.oninput=()=>{tune({[key]:r.value/100});say()};if(key==='effects')r.onchange=tryOut;say();l.append(t,o,r);box.append(l)
+    }
+    const how=state(),head=document.createElement('strong');head.textContent='Son';head.className='packs';box.append(head)
+    box.append(row(how==='off'?'Le son est coupé':how==='on'?'Le son est activé':'Le son attend un geste',how==='off'?'':how==='on'?'Rien n’arrive ? Monte le volume de l’appareil, puis essaie.':'Touche « Essayer ».',button(how==='off'?'Activer':'Couper',()=>silence()),...(how==='off'?[]:[button('Essayer',()=>{tryOut();setTimeout(()=>{if(open==='menu'&&tab==='options')panel()},250)})])))
+    set('Musique de fond','radio',stations)
+    if(game.radio)level('Volume de la musique','music')
+    level('Volume des bruits','effects')
+    const town=document.createElement('strong');town.textContent='Ville';town.className='packs';box.append(town)
     // One slider per crowd; the streets change as it moves.
     const slide=(title,kind,max,note)=>{
       const l=document.createElement('label'),s=document.createElement('strong'),o=document.createElement('output'),r=document.createElement('input');l.className='slide'
@@ -102,8 +114,7 @@ function panel(){
     slide('Circulation automobile','traffic',3,v=>v?percent(v)+' · '+game.population.traffic+' chars en marche':'Aucune')
     slide('Voitures stationnées','parked',2,v=>v?percent(v):'Aucune')
     slide('Piétons','peds',3,v=>v?percent(v)+' · '+game.population.peds+' personnes':'Aucun')
-    set('Saison','season',['Été','Automne','Hiver']);set('Lumière','sky',['Cycle','Jour','Fin du jour','Nuit']);set('Radio','radio',stations)
-    box.append(row('Son',mute?'Coupé':'Activé',button(mute?'Activer':'Couper',()=>mute=toggle())))
+    set('Saison','season',['Été','Automne','Hiver']);set('Lumière','sky',['Cycle','Jour','Fin du jour','Nuit'])
     // Packs: what is in the game, and what was left out.
     const flip=(id,on)=>button(on?'Activer':'Couper',()=>{save();turn(id,on);location.reload()})
     const title=document.createElement('strong');title.textContent='Packs';title.className='packs';box.append(title)
@@ -111,13 +122,17 @@ function panel(){
     for(const r of refused)box.append(row(r.nom,r.why==='coupé'?'Coupé':'Ne marche pas : '+r.why,...(r.id.includes('/')?[]:[flip(r.id,r.why==='coupé')])))
     const s=document.createElement('small');s.textContent='Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics et limites des quartiers (CC BY 4.0). Contacts et missions fictifs.';box.append(s)
   }else{
-    const d=document.createElement('dl');for(const [k,v] of tactile()?gestures:[['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['G','GPS vers la mission la plus proche ; encore G pour la suivante'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Radio'],['V','Son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}
+    const d=document.createElement('dl');for(const [k,v] of tactile()?gestures:[['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['G','GPS vers la mission la plus proche ; encore G pour la suivante'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Musique : l’autre station, ou aucune'],['V','Couper ou remettre le son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}
     box.append(d);if(tactile())box.append(row('Mode photo','Touche l’image pour en sortir',(b=>{b.onclick=()=>{toggleMenu();press('KeyP')};return b})(button('Ouvrir',()=>{}))))
   }
   box.scrollTop=was
 }
 const gestures=[['Pouce gauche','Volant en char, marche à pied. À fond : courir'],['Gaz','Monte le pouce jusqu’à Turbo, ou glisse-le sur Frein, sans le lever'],['Glisser','À droite de l’écran : regarder autour'],['Coup vers le haut','Sauter, à pied'],['Coup vers le bas','S’accroupir ou se relever'],['Toucher','Un contact pour lui parler, un char tout près pour monter, un passant pour lui lancer un bagel'],['Sortir','Le char freine et tu descends'],['GPS','La mission la plus proche ; encore pour la suivante'],['Dépanner','Remettre le char sur la rue. À pied, « Mon char » le fait livrer'],['Carte','Fais défiler les missions, ou touche un visage ou une rue ; écarte deux doigts pour zoomer']]
-const stations=['Silence','Radio Ruelle','La Main 88']
+const stations=['Aucune','Radio Ruelle','La Main 88']
+// The loudspeaker, wherever it is drawn: in the street, in the menu, on the V key.
+function speakers(){for(const b of document.querySelectorAll('[data-sound]')){b.classList.toggle('mute',audio.muted);b.setAttribute('aria-pressed',audio.muted);b.setAttribute('aria-label',audio.muted?'Remettre le son':'Couper le son')}}
+function silence(){const off=toggle();speakers();if(open==='menu'){if(tab==='options')panel()}else game.message(off?'Son coupé':'Son activé')}
+el('hush').onclick=silence
 let mapped=false
 function toggleMenu(){
   if(open==='title')return
@@ -156,11 +171,11 @@ function press(code){
   if(photo){if(code==='KeyP'||code==='Escape'){photo=false;el('hud').hidden=false}return}
   if(game.chat){if(code==='KeyE'||code==='Enter'||code==='Space')game.next();else if(code==='Escape'||code==='Digit2')game.answer(1);else if(code==='Digit1')game.answer(0);keys.clear();return}
   if(code==='KeyM'||code==='Escape'){toggleMenu();return}
-  if(code==='KeyV'){mute=toggle();game.message(mute?'Son coupé':'Son activé');return}
+  if(code==='KeyV'){silence();return}
   if(open){if(tab==='map'){if(code==='ArrowLeft')map.turn(-1);else if(code==='ArrowRight')map.turn(1);else if(code==='Enter')map.go()}return}
   if(code==='KeyN'){game.sky=(game.sky+1)%4;game.message(['Cycle jour et nuit','Plein jour','Fin du jour','Nuit'][game.sky]);return}
   if(code==='KeyK'){game.season=(game.season+1)%3;game.message(['Été','Automne','Hiver : ça glisse !'][game.season]);return}
-  if(code==='KeyB'){game.radio=(game.radio+1)%3;game.message(stations[game.radio]);return}
+  if(code==='KeyB'){game.radio=(game.radio+1)%3;game.message(game.radio?stations[game.radio]:'Sans musique');return}
   if(code==='KeyP'){photo=true;keys.clear();el('hud').hidden=true;return}
   if(code==='KeyG'){game.cycle();return}
   if(code==='KeyT'){game.jobs.toggleTaxi();return}
@@ -204,7 +219,7 @@ function frame(now){
   }
   if(waiting){waiting=false;el('loading').hidden=true;game.traffic=[];game.peds=[];game.refresh();game.populate(true);if(open!=='title')draw.warm();last=performance.now()}
   work(4)
-  sound(speaker,!!open||photo)
+  sound(speaker,!!open||photo,open==='menu')
   if(open!=='menu'){
     if(!open&&!photo){
       const k={up:held('ArrowUp','KeyW','KeyZ'),down:held('ArrowDown','KeyS'),left:held('ArrowLeft','KeyA','KeyQ'),right:held('ArrowRight','KeyD'),brake:held('Space'),turbo:held('ShiftLeft','ShiftRight')}
@@ -222,6 +237,6 @@ function frame(now){
   if(now>until)el('toast').hidden=true
   requestAnimationFrame(frame)
 }
-el('loading').hidden=true;front.show()
+el('loading').hidden=true;speakers();front.show()
 if(import.meta.env.DEV||location.hash==='#test')Object.assign(window,{game,draw,play,dist,nearestRoad,quartiers,route,packs,refused,nodes})
 requestAnimationFrame(frame)

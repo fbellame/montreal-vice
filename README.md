@@ -18,6 +18,7 @@ Les façades, les intérieurs du métro et une partie des étages sont estimés.
 | F ou clic | Frapper de près, lancer un bagel de loin |
 | T | Commencer ou arrêter le taxi |
 | R | Remettre le char sur la rue ou le faire livrer |
+| V / B | Couper le son / changer ou arrêter la musique |
 | M | Carte, itinéraires, contacts, garage, réglages |
 | K / N / B / V / P / L / C | Saison / lumière / radio / son / photo / regarder derrière / s'accroupir |
 
