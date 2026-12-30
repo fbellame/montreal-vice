@@ -35,7 +35,7 @@ const offline=prive=>({
   writeBundle({dir}){
     const read=file=>readFileSync(join(dir,file),'utf8')
     // Maps travel inside the page: a file opened from disk cannot fetch others.
-    const maps=readdirSync('quartiers').map(id=>'<script type="application/json" id="decor-'+id+'">'+readFileSync(join('quartiers',id,'decor.json'),'utf8').replace(/</g,'\\u003c')+'</script>').join('\n')
+    const maps=readdirSync('quartiers').filter(id=>existsSync(join('quartiers',id,'decor.json'))).map(id=>'<script type="application/json" id="decor-'+id+'">'+readFileSync(join('quartiers',id,'decor.json'),'utf8').replace(/</g,'\\u003c')+'</script>').join('\n')
     const html=read('index.html')
       .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/,(_,file)=>'<style>'+read(file)+'</style>')
       .replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/,(_,file)=>maps+'<script type="module">'+read(file).replace(/<\/script/gi,'<\\/script')+'</script>')

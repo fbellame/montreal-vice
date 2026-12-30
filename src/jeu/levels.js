@@ -2,7 +2,8 @@
 // the railway bridging d'Iberville, and the Rosemont viaduct.
 // A pass is a strip along a straight axis: t runs along it, s to its right,
 // left[]/right[] are its sampled edges and height(t) its surface.
-import {roads,rails,cycle,tunnels,nodes,roadsNear,walls,posts,trees,lamps,poles,holes,heads,holeGrid,busStops,Grid,along,clamp,dist,setFits,onArrival,prune} from './city.js'
+import {roads,rails,cycle,tunnels,nodes,roadsNear,walls,posts,trees,lamps,poles,holes,heads,holeGrid,busStops,Grid,along,clamp,dist,setFits,onArrival,prune,paths,quartierAt,post,indoors} from './city.js'
+import {relief,woods} from './relief.js'
 
 const DEPTH=5.1,RISE=5.6,STEP=3,SIDE=2.2
 export const THICK=.95
@@ -124,7 +125,7 @@ export const elevated=(x,z)=>grid.at(x,z).length>0
 // Surface height under a point, choosing the level closest to where one was.
 export function level(x,z,was=0){
   const near=grid.at(x,z)
-  if(!near.length)return 0
+  if(!near.length)return relief(x,z)
   let ground=true,best=Infinity,h=0
   const offer=y=>{const d=Math.abs(y-was);if(d<best){best=d;h=y}}
   for(const P of new Set(near)){
@@ -138,7 +139,7 @@ export function level(x,z,was=0){
 // Height of a given street at a point; bridges and tunnels never get confused.
 export function roadLevel(road,x,z){const P=byRoad.get(road.id);return P?P.height(P.local(x,z).t):0}
 export const apart=(a,b)=>Math.abs((a.base||0)-(b.base||0))>2.2
-export const fits=(road,p)=>p.base===undefined||Math.abs(roadLevel(road,p.x,p.z)-p.base)<2.6
+export const fits=(road,p)=>p.base===undefined||Math.abs(roadLevel(road,p.x,p.z)+relief(p.x,p.z)-p.base)<2.6
 setFits(fits)
 export const roofed=(x,z)=>grid.at(x,z).some(P=>{const q=find(P,x,z);return q&&(P.up?!P.solid(q.t,q.s):P.covered(q.t,q.s))})
 export const passOf=road=>byRoad.get(road.id)
@@ -171,3 +172,17 @@ for(const P of passes){
 const clear=(list,g,q)=>prune(list,o=>(!q||o.q===q)&&onPass(o.x,o.z,.5),o=>g?.remove(e=>e===o||e.kind==='tree'&&e.x===o.x&&e.z===o.z,o.x,o.z))
 clear(holes,holeGrid);clear(busStops)
 onArrival(q=>{for(const l of [trees,lamps,poles,heads])clear(l,posts,q)})
+// The woods of the mountain, clear of its paths and of the summit's belvedere.
+const trails=new Grid(20)
+for(const p of paths)for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];if(relief(a.x,a.z)||relief(b.x,b.z))trails.add([a,b],Math.min(a.x,b.x)-4,Math.min(a.z,b.z)-4,Math.max(a.x,b.x)+4,Math.max(a.z,b.z)+4)}
+const onTrail=(x,z)=>trails.at(x,z).some(([a,b])=>{const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)<3.4})
+prune(woods,o=>onTrail(o.x,o.z))
+let shares=null
+onArrival(function*(q){
+  if(!shares){shares=new Map();for(const o of woods){const k=quartierAt(o);if(!shares.has(k))shares.set(k,[]);shares.get(k).push(o)}yield}
+  let n=0
+  for(const o of shares.get(q)||[]){
+    if(!indoors(o.x,o.z)){trees.push({...o,q,girth:o.h*2.6});post(o.x,o.z,.2,'tree',{q,y:o.y})}
+    if(!(++n%60))yield
+  }
+})

@@ -65,16 +65,23 @@ export const [WEST,NORTH,EAST,SOUTH]=[extent[0]-4000,extent[1]-4000,extent[2]+40
 export function land(scene){
   const base=coat();base.pen(LOT,0x9c9484);base.quad(WEST,NORTH,WEST,SOUTH,EAST,SOUTH,EAST,NORTH);scene.add(base.mesh(-9))
   // Ballast, then ties. The steel itself is solid, see passes.js.
-  const {pen,quad,ribbon,mesh}=coat()
-  const lines=rails.flatMap(p=>cut(p,q=>passes.some(P=>P.rail&&Math.abs(P.local(q.x,q.z).s)<60&&P.height(P.local(q.x,q.z).t)!==0)))
+  const {pen,ribbon,mesh}=coat(),bridges=passes.filter(P=>P.rail),lifted=q=>bridges.some(P=>{const v=P.local(q.x,q.z);return Math.abs(v.s)<60&&P.height(v.t)!==0})
+  const lines=rails.flatMap(p=>p.some((q,i)=>i&&bridges.some(P=>dist(P,q)<400+dist(q,p[i-1])))?cut(p,lifted):[p])
   pen(BALLAST,0x847c72);for(const p of lines)ribbon(p,4.2)
-  pen(PAINT,0x54443a)
+  scene.add(mesh(-5.6))
+  // Ties are too small to be seen from afar, and a yard has thousands: by tiles.
+  const SIDE=300,tiles=new Map()
   for(const p of lines)for(let i=1,left=0;i<p.length;i++){
     const a=p[i-1],b=p[i],l=dist(a,b),x=(b.x-a.x)/l,z=(b.z-a.z)/l
-    for(;left<l;left+=.72){const X=a.x+x*left,Z=a.z+z*left;quad(X-z*1.25-x*.12,Z+x*1.25-z*.12,X-z*1.25+x*.12,Z+x*1.25+z*.12,X+z*1.25+x*.12,Z-x*1.25+z*.12,X+z*1.25-x*.12,Z-x*1.25-z*.12)}
+    for(;left<l;left+=.72){
+      const X=a.x+x*left,Z=a.z+z*left,k=Math.floor(X/SIDE)+','+Math.floor(Z/SIDE)
+      if(!tiles.has(k)){const c=coat();c.pen(PAINT,0x54443a);tiles.set(k,{c,x:(Math.floor(X/SIDE)+.5)*SIDE,z:(Math.floor(Z/SIDE)+.5)*SIDE})}
+      tiles.get(k).c.quad(X-z*1.25-x*.12,Z+x*1.25-z*.12,X-z*1.25+x*.12,Z+x*1.25+z*.12,X+z*1.25+x*.12,Z-x*1.25+z*.12,X+z*1.25-x*.12,Z-x*1.25-z*.12)
+    }
     left-=l
   }
-  scene.add(mesh(-5.5))
+  const list=[...tiles.values()].map(({c,x,z})=>{const m=c.mesh(-5.5);scene.add(m);return {m,x,z}})
+  return p=>{for(const o of list)o.m.visible=Math.max(Math.abs(o.x-p.x),Math.abs(o.z-p.z))<SIDE/2+260}
 }
 const SOILS={grass:[GRASS,0x6f9a4d],wood:[GRASS,0x4c6a35],dirt:[COURT,0x8d8272],asphalt:[ASPHALT,0x55555a],concrete:[CONCRETE,0xb9b4aa],brick:[PLAZA,0xa98a72],water:[WATER,0x3f8f9b],paint:[PAINT,0xdedbd2]}
 export function* ground(q,scene){

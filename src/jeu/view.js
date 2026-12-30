@@ -43,7 +43,7 @@ export function view(game){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.25,5200)
   cam.rotation.order='YXZ'
-  const light=sky(scene);land(scene);structures(scene);landmarks(scene);saintDenis(scene)
+  const light=sky(scene),ties=land(scene);structures(scene);landmarks(scene);saintDenis(scene)
   let planned=0,queue=[]
   let tunnel=null // built on the first trip down
   const corners=cornerSigns(scene),cars=fleet(scene)
@@ -80,7 +80,7 @@ export function view(game){
     for(const f of D.fine.values())if(f){scene.remove(f);f.dispose()}
   })
   function plan(p){
-    queue=[]
+    queue=[];ties(p)
     const far=(c,h)=>Math.max(0,Math.hypot(c.x-p.x,c.z-p.z)-h)
     for(const D of districts.values()){
       for(const c of D.chunks){

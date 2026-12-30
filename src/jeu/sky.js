@@ -1,6 +1,7 @@
 import * as T from 'three'
-import {env,noise} from './materials.js'
-import {cross,beyond,generator,extent} from './city.js'
+import {env,noise,surface} from './materials.js'
+import {cross,beyond,dist,generator,extent,paths} from './city.js'
+import {relief,mesh,woods,towers} from './relief.js'
 import {Boxes,cube} from './buildings.js'
 
 // Keyframes by hour: zenith, horizon, fog, sun colour, sun power, ambient, night.
@@ -61,43 +62,48 @@ export function sky(scene){
     glow(env.night.value,scene.fog.color)
   }
 }
-// The mountain with its cross, downtown beyond Sherbrooke, the stadium's tower
+// The mountain with its cross, downtown's towers from afar, the stadium's mast
 // in the east, and filler rooftops past the surveyed area.
 function backdrop(scene){
-  const hill=(x,z)=>{
-    const d=beyond(x,z),r=Math.hypot((x+1750)/760,(z-520)/900)
-    return d<150||x>-900?0:Math.max(0,1-Math.exp(-(((d-150)/330)**2)))*158*Math.exp(-Math.pow(Math.max(0,r-.18),2)*1.5)
+  // Up close, view.js draws the real trees and buildings; these take over beyond.
+  const beyondSight=(d,also='')=>'#ifdef USE_INSTANCING\n if(distance((instanceMatrix*vec4(0.,0.,0.,1.)).xz,cameraPosition.xz)<'+d+'.)transformed*=0.;\n#endif\n'+also
+  const {pos,idx}=mesh(),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals()
+  const earth=surface({options:{color:0x5f7f45},color:`float n=vnoise(vWorld.xz*.11),f=vnoise(vWorld.xz*1.9);
+    vec3 c=mix(vec3(.2,.29,.12),vec3(.33,.3,.18),smoothstep(.35,.75,n))*(.75+.4*f);c=mix(c,vec3(.55,.3,.1)*(.7+.5*f),fall*.6);
+    diffuseColor.rgb=mix(c,vec3(.86,.9,.96)*(.9+.12*f),snow*.9);`})
+  const mound=new T.Mesh(g,earth);mound.receiveShadow=true;scene.add(mound)
+  // Its paths, laid on the slope.
+  const p=[],n=[],k=[],lie=(x,z)=>{p.push(x,relief(x,z)+.09,z);n.push(0,1,0);return p.length/3-1}
+  for(const line of paths)for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i],l=dist(a,b);if(l<.05||!relief(a.x,a.z)&&!relief(b.x,b.z))continue
+    const m=Math.ceil(l/2.5),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;let was=null
+    // Corners overlap a little rather than gape.
+    for(let s=0;s<=m;s++){const t=(l+.8)*s/m-.4,x=a.x+dx*t,z=a.z+dz*t,row=[-1.3,0,1.3].map(o=>lie(x-dz*o,z+dx*o));if(was)for(const e of [0,1])k.push(was[e],was[e+1],row[e+1],was[e],row[e+1],row[e]);was=row}
   }
-  const g=new T.PlaneGeometry(1900,2500,64,84);g.rotateX(-Math.PI/2);g.translate(-1920,0,520)
-  const p=g.attributes.position,col=[],c=new T.Color()
-  for(let i=0;i<p.count;i++){const y=hill(p.getX(i),p.getZ(i));p.setY(i,y>.5?y:0);c.set(0x4f7440).multiplyScalar(.8+.3*Math.abs(Math.sin(i*12.9)));col.push(c.r,c.g,c.b)}
-  g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeVertexNormals()
-  // The ground is painted without depth, so flat parts of this sheet would cover it.
-  const flat=g.index.array,keep=[];for(let i=0;i<flat.length;i+=3)if(p.getY(flat[i])+p.getY(flat[i+1])+p.getY(flat[i+2])>0)keep.push(flat[i],flat[i+1],flat[i+2])
-  g.setIndex(keep)
-  const mound=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true}));scene.add(mound)
-  const random=generator(3),leaf=new T.IcosahedronGeometry(1,1),forest=new Boxes()
-  for(let i=0;i<9000&&forest.m.length/16<3400;i++){
-    const x=-2500+random()*1500,z=-450+random()*2000,y=hill(x,z);if(y<2)continue
-    const s=4+random()*4.5;forest.add(x,y+s*.55,z,s,s*.95,s,[0x4c7a3c,0x3f6d38,0x5d8a43,0x6b8f45][Math.floor(random()*4)],random()*6)
-  }
-  const woods=forest.mesh(new T.MeshLambertMaterial(),leaf,false);woods.castShadow=false;woods.receiveShadow=false;scene.add(woods)
-  const summer=woods.material.color.clone(),autumn=new T.Color(1.9,1.0,.55),bare=new T.Color(1.35,1.3,1.6)
-  const peak=hill(cross.x,cross.z)+8,crossMat=new T.MeshBasicMaterial({color:0xffffff,fog:false}),sign=new T.Group()
+  const trail=new T.BufferGeometry();trail.setAttribute('position',new T.Float32BufferAttribute(p,3));trail.setAttribute('normal',new T.Float32BufferAttribute(n,3));trail.setIndex(k)
+  const way=new T.Mesh(trail,surface({options:{color:0xa3927a,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3},color:'diffuseColor.rgb*=.8+.35*vnoise(vWorld.xz*1.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),snow*.75);'}))
+  way.receiveShadow=true;scene.add(way)
+  const random=generator(3),forest=new Boxes()
+  for(const o of woods)forest.add(o.x,o.y+o.h*.5,o.z,o.h*.55,o.h*.5,o.h*.55,o.kind?0x2f5a48:[0x4c7a3c,0x3f6d38,0x5d8a43,0x6b8f45][Math.floor(random()*4)],random()*6)
+  const canopy=forest.mesh(surface({vertex:beyondSight(430)}),new T.IcosahedronGeometry(1,0),false);canopy.receiveShadow=false;canopy.frustumCulled=false;scene.add(canopy)
+  const summer=canopy.material.color.clone(),autumn=new T.Color(1.9,1.0,.55),bare=new T.Color(1.35,1.3,1.6)
+  const peak=relief(cross.x,cross.z),crossMat=new T.MeshBasicMaterial({color:0xffffff,fog:false}),sign=new T.Group()
   for(const [y,w,h] of [[17,3.4,34],[24,20,3.4]]){const m=new T.Mesh(cube,crossMat);m.scale.set(3,h,w);m.position.y=y;sign.add(m)}
   sign.position.set(cross.x,peak,cross.z);scene.add(sign)
   // Downtown, tinted towards the haze by hand because fog would erase it.
-  const city=new T.MeshLambertMaterial({fog:false}),B1=new Boxes()
-  for(let i=0;i<62;i++){const x=-1500+random()*1750,z=2560+random()*620+(x<-900?-150:0),h=45+random()*random()*165;B1.add(x,h/2,z,26+random()*26,h,26+random()*26,[0x8fa0ae,0x7d8b98,0xa9a7a0,0x6d7f8e,0x93887c][Math.floor(random()*5)],.05)}
-  B1.add(-900,94,2780,46,188,20,0x9aa7b0);B1.add(-900,94,2780,20,188,46,0x9aa7b0)
-  B1.add(-620,102,3050,44,205,44,0xa38f86);B1.add(-620,209,3050,30,14,30,0x4e8f7c)
-  const towers=B1.mesh(city,cube,false);towers.receiveShadow=false;towers.castShadow=false;scene.add(towers)
+  const city=surface({options:{fog:false},vertex:beyondSight(880)}),B1=new Boxes(),lights=new Boxes()
+  for(const o of towers){
+    B1.add(o.x,o.h/2,o.z,o.w,o.h,o.d,[0x8fa0ae,0x7d8b98,0xa9a7a0,0x6d7f8e,0x93887c][Math.floor(random()*5)],o.a)
+    for(let i=0;i<o.h/16;i++){const s=random()<.5?1:-1,u=(random()-.5)*o.w*.8,w=s*(o.d/2+.6),c=Math.cos(o.a),e=Math.sin(o.a);lights.add(o.x+u*c+w*e,8+random()*(o.h-12),o.z-u*e+w*c,3.2,2.2,.5,0xffd9a0,o.a)}
+  }
+  const skyline=B1.mesh(city,cube,false);skyline.receiveShadow=false;skyline.frustumCulled=false;scene.add(skyline)
   const mast=new T.Mesh(new T.CylinderGeometry(5,17,185,6),new T.MeshLambertMaterial({color:0xcfcac0,fog:false}));mast.position.set(4440,80,150);mast.rotation.z=.62;scene.add(mast)
-  const lights=new Boxes();for(let i=0;i<620;i++){const k=Math.floor(random()*62)*16,e=B1.m,h=e[k+5];lights.add(e[k+12]+(random()-.5)*e[k]*.8,10+random()*(h-14),e[k+14]-e[k+10]/2-.6,3.2,2.2,.5,0xffd9a0)}
-  const lit=new T.MeshBasicMaterial({fog:false,transparent:true}),windows=lights.mesh(lit,cube,false);windows.castShadow=false;scene.add(windows)
+  const lit=new T.MeshBasicMaterial({fog:false,transparent:true})
+  lit.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+beyondSight(900))}
+  const windows=lights.mesh(lit,cube,false);windows.castShadow=false;windows.frustumCulled=false;scene.add(windows)
   const roofs=new Boxes()
-  for(let i=0;i<5200;i++){
-    const x=extent[0]-500+random()*(extent[2]-extent[0]+1000),z=extent[1]-700+random()*(extent[3]-extent[1]+1400),d=beyond(x,z);if(d<215||d>720||hill(x,z)>1||x<-1250&&z>-500&&z<1500)continue
+  for(let i=0;i<9000;i++){
+    const x=extent[0]-500+random()*(extent[2]-extent[0]+1000),z=extent[1]-700+random()*(extent[3]-extent[1]+1400),d=beyond(x,z);if(d<215||d>720||relief(x,z))continue
     const h=6+random()*7;roofs.add(x,h/2,z,10+random()*9,h,13+random()*12,[0x8a5140,0x7a4638,0x9a8a78,0x86827b][Math.floor(random()*4)])
   }
   const far=roofs.mesh(new T.MeshLambertMaterial(),cube,false);far.castShadow=false;scene.add(far)
@@ -105,6 +111,6 @@ function backdrop(scene){
   return {glow(n,fog){
     crossMat.color.setRGB(.72+.28*n,.72+.26*n,.7+.24*n)
     city.color.copy(base).lerp(fog,.62);lit.opacity=n;windows.visible=n>.05
-    woods.material.color.copy(summer).lerp(autumn,env.fall.value).lerp(bare,env.snow.value);mound.material.color.copy(base).lerp(bare,env.snow.value)
+    canopy.material.color.copy(summer).lerp(autumn,env.fall.value).lerp(bare,env.snow.value)
   }}
 }

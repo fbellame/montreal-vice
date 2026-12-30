@@ -201,12 +201,18 @@ function curb(p,min,max){
   }
   return {...start}
 }
-// Golden bagels hidden in the back alleys, ten to a district.
+// Golden bagels hidden in the back alleys, ten to a district. Suburbs have few
+// alleys or none: quiet residential streets make up the number.
 export const treasures=[]
 for(const q of quartiers){
-  const lanes=roads.filter(r=>r.q===q&&!r.fringe&&r.cls===5&&r.length>45),random=generator(1642+lanes.length)
-  for(let i=0,n=0;i<4000&&n<10&&lanes.length;i++){
-    const r=lanes[Math.floor(random()*lanes.length)],o=along(r,20+random()*20)
-    if(treasures.every(t=>dist(t,o)>240)){treasures.push({id:q.id+'/'+r.seed,x:o.x,z:o.z});n++}
+  let n=0
+  const hide=(own,where)=>{
+    const random=generator(1642+own.length)
+    for(let i=0;i<4000&&n<10&&own.length;i++){
+      const r=own[Math.floor(random()*own.length)],o=where(r,20+random()*20)
+      if(treasures.every(t=>dist(t,o)>240)){treasures.push({id:q.id+'/'+r.seed,x:o.x,z:o.z});n++}
+    }
   }
+  const own=c=>roads.filter(r=>r.q===q&&!r.fringe&&r.cls===c&&r.length>45)
+  hide(own(5),along);if(n<10)hide(own(4),(r,s)=>along(r,s,1,r.width/2+1.3))
 }

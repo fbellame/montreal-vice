@@ -96,8 +96,8 @@ const wallMaterial=surface({
 export function buildChunk(list){
   const pos=[],nor=[],col=[],wall=[],info=[],trim=[],idx=[]
   const C=new T.Color(),D=new T.Color()
-  let c,t
-  const vert=(x,y,z,n,w,i)=>{pos.push(x,y,z);nor.push(n[0]*127,n[1]*127,n[2]*127);col.push(...c);trim.push(...t);wall.push(...w);info.push(...i);return pos.length/3-1}
+  let c,t,rise=0
+  const vert=(x,y,z,n,w,i)=>{pos.push(x,y+rise,z);nor.push(n[0]*127,n[1]*127,n[2]*127);col.push(...c);trim.push(...t);wall.push(...w);info.push(...i);return pos.length/3-1}
   const face=(a,b,d,e)=>idx.push(a,b,d,a,d,e)
   // A mansard: each free side leans in, party walls stay flush with the neighbour.
   const slope=(b,M)=>{
@@ -129,7 +129,7 @@ export function buildChunk(list){
     return inner
   }
   for(const b of list){
-    const M=heroes[b.look]?.mansard
+    const M=heroes[b.look]?.mansard;rise=b.base
     const s=styleOf(b),H=b.height,top=H+(b.kind===4||M?0:.45)
     C.set(s.color);D.set(s.trim);const body=[C.r*255,C.g*255,C.b*255],accent=[D.r*255,D.g*255,D.b*255]
     c=body;t=accent
@@ -222,7 +222,7 @@ export class Boxes{
 export function porches(list){
   const B=new Boxes()
   for(const b of list){
-    if(b.look||b.bare||b.kind!==0||b.front<0||b.floors<2||b.floors>4||b.setback<2.5)continue
+    if(b.look||b.bare||b.base||b.kind!==0||b.front<0||b.floors<2||b.floors>4||b.setback<2.5)continue
     const s=styleOf(b),r=s.r,u=b.p[b.front],v=b.p[(b.front+1)%b.p.length],L=Math.hypot(v.x-u.x,v.z-u.z)
     if(L<4.6)continue
     const dx=(v.x-u.x)/L,dz=(v.z-u.z)/L,nx=dz,nz=-dx,yaw=Math.atan2(-dz,dx),metal=iron[Math.floor(r()*iron.length)]

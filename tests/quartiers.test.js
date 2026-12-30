@@ -6,6 +6,7 @@ import {promisify} from 'node:util'
 import {sources,ville} from '../src/jeu/disk.js'
 import * as city from '../src/jeu/city.js'
 import {Game,treasures} from '../src/jeu/game.js'
+import {departures} from '../src/jeu/missions.js'
 import {level} from '../src/jeu/levels.js'
 
 const {quartiers,roads,nodes,buildings,route,measure,dist,corner,quartierAt,beyond,LIMIT}=city
@@ -22,12 +23,16 @@ test('every sector and every building belongs to one district only',()=>{
 test('districts meet at the same junctions, at the same place',()=>{
   const J=new Map(sources.map(s=>[s.pack.id,junctions(s)])),shared=(a,b)=>[...J.get(a)].filter(([n])=>J.get(b).has(n))
   for(const a of J.keys())for(const b of J.keys())if(a<b)for(const [n,at] of shared(a,b))assert.equal(at,J.get(b).get(n),a+' / '+b+' '+n)
-  for(const [a,b,least] of [['mile-end','plateau',20],['mile-end','petite-patrie',5],['petite-patrie','plateau',8],['petite-patrie','rosemont',8],['plateau','rosemont',4],['mile-end','outremont',10]])assert.ok(shared(a,b).length>=least,a+' / '+b+' : '+shared(a,b).length)
+  for(const [a,b,least] of [['mile-end','plateau',20],['mile-end','petite-patrie',5],['petite-patrie','plateau',8],['petite-patrie','rosemont',8],['plateau','rosemont',4],['mile-end','outremont',10],['parc-extension','villeray',4],['petite-patrie','villeray',8],['parc-extension','petite-patrie',3],['parc-extension','mont-royal',8],['mont-royal','outremont',4],['plateau','ville-marie',20],['cote-des-neiges','outremont',5],['ville-marie','westmount',8],['notre-dame-de-grace','westmount',5],['cote-des-neiges','hampstead',5],['cote-saint-luc','hampstead',4],['cote-saint-luc','notre-dame-de-grace',5],['cote-saint-luc','montreal-ouest',4],['cote-des-neiges','mont-royal',2]])assert.ok(shared(a,b).length>=least,a+' / '+b+' : '+shared(a,b).length)
 })
 test('directions run across the whole city',()=>{
   const a=corner('Rue Saint-Viateur Ouest','Rue Waverly'),b=corner('Rue Beaubien Est','Rue Saint-Hubert'),c=corner('Rue Masson','10e Avenue'),d=corner('Rue Rachel Est','Avenue Papineau')
   assert.deepEqual([a,b,c,d].map(p=>quartierAt(p).id),['mile-end','petite-patrie','rosemont','plateau'])
   for(const p of [a,b,c,d])for(const q of [a,b,c,d])if(p!==q){const l=measure(route(p,q)),e=dist(p,q);assert.ok(l>=e-1&&l<e*1.9+400,quartierAt(p).id+' → '+quartierAt(q).id+' '+Math.round(l)+' / '+Math.round(e))}
+})
+test('every district can be reached by car from the Plateau, and back',()=>{
+  const home=corner('Rue Saint-Denis','Avenue du Mont-Royal Est')
+  for(const d of departures)for(const [a,b] of [[home,d],[d,home]]){const l=measure(route(a,b,{strict:true})),e=dist(a,b);assert.ok(l>=e-1&&l<e*2+900,d.title+' '+Math.round(l)+' / '+Math.round(e))}
 })
 test('no barrier, wall or step where two districts meet',()=>{
   // Every street with one end in each: drive its axis from end to end.

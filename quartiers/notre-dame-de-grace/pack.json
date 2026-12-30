@@ -1,0 +1,26 @@
+{
+  "id": "notre-dame-de-grace",
+  "nom": "Notre-Dame-de-Grâce",
+  "secteurs": [
+    "Côte-Saint-Antoine",
+    "Loyola",
+    "Upper Lachine"
+  ],
+  "departs": [
+    {
+      "nom": "Monkland",
+      "lieu": [
+        "Avenue de Monkland",
+        "Avenue Old Orchard"
+      ]
+    }
+  ],
+  "auteurs": [
+    {
+      "github": "fbellame",
+      "modele": "claude-opus-5-6"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

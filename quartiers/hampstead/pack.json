@@ -1,0 +1,24 @@
+{
+  "id": "hampstead",
+  "nom": "Hampstead",
+  "secteurs": [
+    "Hampstead"
+  ],
+  "departs": [
+    {
+      "nom": "Le chemin Queen-Mary",
+      "lieu": [
+        "Chemin Queen-Mary",
+        "Rue Finchley"
+      ]
+    }
+  ],
+  "auteurs": [
+    {
+      "github": "fbellame",
+      "modele": "claude-opus-5-6"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

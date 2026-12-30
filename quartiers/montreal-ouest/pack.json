@@ -1,0 +1,24 @@
+{
+  "id": "montreal-ouest",
+  "nom": "Montréal-Ouest",
+  "secteurs": [
+    "Montréal-Ouest"
+  ],
+  "departs": [
+    {
+      "nom": "L’avenue Westminster",
+      "lieu": [
+        "Avenue Westminster Nord",
+        "Avenue Curzon"
+      ]
+    }
+  ],
+  "auteurs": [
+    {
+      "github": "fbellame",
+      "modele": "claude-opus-5-6"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

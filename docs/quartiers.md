@@ -6,6 +6,7 @@ Chaque quartier est un dossier. Ses rues, ses bâtiments et ses arbres viennent 
 ville/
   ville.json        repère commun, date des données, départ, métro
   decoupage.json    les 91 secteurs de Montréal
+  horizon.json      généré : relief de la montagne, tours vues de loin
 quartiers/<id>/
   pack.json         nom, secteurs, auteurs
   rues.json         généré : rues, ruelles, parcs, pistes, voies ferrées, feux, BIXI, autobus
@@ -32,6 +33,7 @@ Le jeu trouve le dossier tout seul : aucun fichier du moteur ni d'un autre quart
 - **Un seul repère.** Toutes les positions partent de l'origine et de la rotation de `ville.json`.
 - **Un seul propriétaire.** Un bâtiment ou un tronçon de rue appartient au secteur qui contient son milieu.
 - **Des carrefours communs.** Ils gardent leur numéro OpenStreetMap. Deux quartiers qui citent le même numéro partagent le carrefour, et leurs rues se raccordent.
+- **Les arbres absents.** Westmount, Hampstead, Côte-Saint-Luc, Montréal-Ouest et Mont-Royal n'ont pas d'inventaire public : le générateur y place des arbres de rue estimés.
 - **La même date.** Tous les quartiers lisent OpenStreetMap à la date de `ville.json`. Pour la changer, il faut régénérer tous les quartiers. Les arbres viennent de l'inventaire municipal, qui n'est pas daté.
 - **La lisière.** Chaque quartier garde aussi ce qui se voit jusqu'à 170 m après sa limite, classé par secteur voisin. Le jeu l'ignore dès que ce voisin est installé. Une barrière ferme les rues qui mènent à un quartier absent.
 
@@ -59,6 +61,10 @@ Le jeu trouve le dossier tout seul : aucun fichier du moteur ni d'un autre quart
 ## Le métro
 
 Un quartier généré n'apporte pas ses stations : elles se dessinent à la main dans `src/jeu/metro.js` (tracé des lignes dans `lines`, en points de la ville ; salles et portes dans `plan`, avec `a: EAST` pour des quais est-ouest), et leur repère s'ajoute à `ville/ville.json`. Une station dont aucune porte n'est accessible, faute de quartier installé, est ignorée.
+
+## La montagne et les tours
+
+`node tools/horizon.mjs` écrit `ville/horizon.json` à partir de tous les quartiers. Relance-le après avoir ajouté ou régénéré un quartier près du mont Royal ou du centre-ville. Les rues, les bâtiments et l'eau restent au niveau zéro ; le sol monte entre eux, et un bâtiment loin de toute rue reçoit une terrasse. `relief(x, z)`, dans `src/jeu/relief.js`, donne la hauteur du sol.
 
 ## Dans le jeu
 

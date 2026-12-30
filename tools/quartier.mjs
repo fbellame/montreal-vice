@@ -320,6 +320,23 @@ for(const [lat,lon,girth,species] of await inventory(bounds)){
   const kind=/^(Picea|Pinus|Abies|Thuja|Larix|Tsuga|Juniperus)/.test(species)?1:/^(Malus|Syringa|Prunus|Amelanchier|Crataegus)/.test(species)?2:0
   trees.push({r:[dm(at[0]),dm(at[1]),Math.max(4,Math.min(90,Math.round(girth)||10)),kind],to})
 }
+// Independent cities keep no public inventory: their street trees are estimated,
+// one about every thirteen metres on each side.
+const apart=new Set(all.filter(s=>['Westmount','Hampstead','Côte-Saint-Luc','Montréal-Ouest','Mont-Royal'].includes(s.arrondissement)).map(s=>s.nom))
+for(const r of roads){
+  if(r.cls<3||r.cls>4||!apart.has(owner(...r.at))||place(r.at,r.line)===null)continue
+  const random=lottery((r.ends[0]%1e6*7919+r.ends[1]%1e6*31)%2147483647)
+  for(let i=1,left=9;i<r.line.length;i++){
+    const [a,b]=[r.line[i-1],r.line[i]],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-9
+    for(;left<l;left+=11+random()*4)for(const k of [-1,1]){
+      const w=k*(r.width/2+2.9+random()*.8),at=[a[0]+(b[0]-a[0])*left/l-(b[1]-a[1])/l*w,a[1]+(b[1]-a[1])*left/l+(b[0]-a[0])/l*w],girth=18+random()*42,kind=random()<.1?2:0
+      if(random()<.22||onRoad(...at,1)||around(...at).some(([u,v])=>toSegment(...at,u,v)<1.6))continue
+      const key=at.map(dm).join();if(planted.has(key))continue
+      planted.add(key);const to=place(at);if(to!==null)trees.push({r:[dm(at[0]),dm(at[1]),Math.round(girth),kind],to})
+    }
+    left-=l
+  }
+}
 trees.sort((a,b)=>a.r[0]-b.r[0]||a.r[1]-b.r[1])
 const spots=test=>world.filter(e=>e.type==='node'&&test(e)).map(e=>{const p=project(e.lat,e.lon);return {r:p.map(dm),to:place(p)}})
 const signals=spots(e=>tag(e,'highway')==='traffic_signals'),bixi=spots(e=>tag(e,'amenity')==='bicycle_rental'),bus=spots(e=>tag(e,'highway')==='bus_stop')
@@ -350,7 +367,7 @@ for(const part of parts){
   const B=own(kept)
   files.decor[part]={
     ids:steps(B.map(b=>b.id)),
-    buildings:B.map(b=>[b.kind,Math.min(40,b.floors),b.front,Math.max(0,dm(b.setback)),flat(b.p)]),
+    buildings:B.map(b=>[b.kind,Math.min(60,b.floors),b.front,Math.max(0,dm(b.setback)),flat(b.p)]),
     signs:B.flatMap((b,i)=>(b.signs||[]).sort((m,n)=>m[0]-n[0]||(m[1]<n[1]?-1:1)).map(([t,n])=>[i,t,n])),
     trees:own(trees).map(t=>t.r)
   }

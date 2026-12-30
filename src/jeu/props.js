@@ -64,10 +64,10 @@ export function furnish(by,key){
   const list=by.trees.get(key)||[],green=[0x6d9a3f,0x5a8b3a,0x7da646,0x4f8038,0x87a850]
   const wood=new Boxes(),leaves=new Boxes(),needles=new Boxes()
   for(const t of list){
-    const w=t.h*Math.max(.7,Math.min(1.5,t.girth/200/(t.h*.021))),yaw=random()*6.28
-    if(t.kind===1){wood.add(t.x,0,t.z,t.h*.6,t.h*.5,t.h*.6,0x5a4636);needles.add(t.x,0,t.z,t.h,t.h,t.h,[0x2f5a48,0x37654d,0x2a5244][Math.floor(random()*3)],yaw);continue}
-    wood.add(t.x,0,t.z,w,t.h,w,[0x6b5a4a,0x5d5046,0x7a6a58][Math.floor(random()*3)],yaw)
-    const s=(t.kind===2?t.h*1.1:t.h)*(t.wide||1);leaves.add(t.x,t.h*.04,t.z,s*1.12,t.h,s*1.12,t.tint?t.tint:t.kind===2&&random()<.3?0xc97a9a:green[Math.floor(random()*green.length)],yaw)
+    const w=t.h*Math.max(.7,Math.min(1.5,t.girth/200/(t.h*.021))),yaw=random()*6.28,y=t.y||0
+    if(t.kind===1){wood.add(t.x,y,t.z,t.h*.6,t.h*.5,t.h*.6,0x5a4636);needles.add(t.x,y,t.z,t.h,t.h,t.h,[0x2f5a48,0x37654d,0x2a5244][Math.floor(random()*3)],yaw);continue}
+    wood.add(t.x,y,t.z,w,t.h,w,[0x6b5a4a,0x5d5046,0x7a6a58][Math.floor(random()*3)],yaw)
+    const s=(t.kind===2?t.h*1.1:t.h)*(t.wide||1);leaves.add(t.x,y+t.h*.04,t.z,s*1.12,t.h,s*1.12,t.tint?t.tint:t.kind===2&&random()<.3?0xc97a9a:green[Math.floor(random()*green.length)],yaw)
   }
   if(wood.m.length)g.add(wood.mesh(bark,bole))
   if(leaves.m.length)g.add(leaves.mesh(leafMaterial,crown))

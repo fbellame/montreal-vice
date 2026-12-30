@@ -1,0 +1,24 @@
+{
+  "id": "mont-royal",
+  "nom": "Mont-Royal",
+  "secteurs": [
+    "Mont-Royal"
+  ],
+  "departs": [
+    {
+      "nom": "Le centre de Mont-Royal",
+      "lieu": [
+        "Boulevard Laird",
+        "Boulevard Graham"
+      ]
+    }
+  ],
+  "auteurs": [
+    {
+      "github": "fbellame",
+      "modele": "claude-opus-5-6"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

@@ -2,6 +2,7 @@
 // Units are metres. +x is Montréal east, −z Montréal north. Heading 0 faces north.
 import {ville,sources} from '#quartiers'
 import {retouches} from './packs.js'
+import {relief} from './relief.js'
 
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -138,7 +139,8 @@ function building(q,id,[kind,floors,front,setback,list]){
   }
   let x=0,z=0
   for(const o of p){x+=o.x;z+=o.z}
-  return {q,id,look,kind,floors,front,setback:setback/10,p,x:x/p.length,z:z/p.length,signs:[],color:fix?.couleur,trim:fix?.bordure,bare:fix?.escalier===false,height:fix?.hauteur||heights[look]||(kind===4?2.9:kind===2?12:floors*storey+.7)}
+  x/=p.length;z/=p.length
+  return {q,id,look,kind,floors,front,base:relief(x,z),setback:setback/10,p,x,z,signs:[],color:fix?.couleur,trim:fix?.bordure,bare:fix?.escalier===false,height:fix?.hauteur||heights[look]||(kind===4?2.9:kind===2?12:floors*storey+.7)}
 }
 function raise(b){
   const [x0,z0,x1,z1]=box(b.p);buildings.push(b);b.q.buildings.push(b);lots.add(b,x0,z0,x1,z1)
@@ -177,7 +179,7 @@ export const nodes=[],roads=[]
     // l and r: room taken by bikes on each side, always leaving a lane to cars.
     const need=f=>f&&![1,4].includes(f.kind)?f.width+f.buffer:0
     road.l=need(road.left);road.r=need(road.right)
-    const k=Math.min(1,Math.max(0,road.width-3.2)/(road.l+road.r||1));road.l*=k;road.r*=k
+    const k=Math.min(1,Math.max(0,road.width-(road.one?3.2:4.4))/(road.l+road.r||1));road.l*=k;road.r*=k
     roads.push(road)
   }
 }
@@ -338,7 +340,8 @@ export function pushDisc(x,z,r,y=0){
       else{px+=w.dz*r;pz-=w.dx*r}
       moved=hit=true
     }
-    if(y>-1.5&&y<2.5)for(const o of posts.at(x+px,z+pz)){
+    for(const o of posts.at(x+px,z+pz)){
+      const h=y-(o.y||0);if(h<=-1.5||h>=2.5)continue
       const nx=x+px-o.x,nz=z+pz-o.z,d=Math.hypot(nx,nz)
       if(d>=r+o.r)continue
       if(d>1e-6){px+=nx/d*(r+o.r-d);pz+=nz/d*(r+o.r-d)}else px+=r+o.r
@@ -382,8 +385,8 @@ function* build(q,decor){
     for(const [i,t,name] of part.signs)if(own[i]&&!own[i].look)own[i].signs.push({t:t/100,name})
     for(const [x,z,girth,kind] of part.trees){
       // Trunk diameters come from the municipal survey, in centimetres.
-      const t={q,x:x/10,z:z/10,girth,kind,h:kind===1?3+girth*.24:kind===2?2.6+girth*.1:4+Math.sqrt(girth)*1.35}
-      trees.push(t);if(girth>13)post(t.x,t.z,Math.max(.13,girth/200),'tree',{q});if(!(++n%80))yield
+      const t={q,x:x/10,z:z/10,y:relief(x/10,z/10),girth,kind,h:kind===1?3+girth*.24:kind===2?2.6+girth*.1:4+Math.sqrt(girth)*1.35}
+      trees.push(t);if(girth>13)post(t.x,t.z,Math.max(.13,girth/200),'tree',{q,y:t.y});if(!(++n%80))yield
     }
   }
   for(const r of roads)if(r.q===q){light(r);if(!(++n%20))yield}

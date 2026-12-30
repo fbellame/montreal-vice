@@ -98,10 +98,10 @@ const labels=roads.filter(r=>r.name&&r.cls<5&&r.length>45).sort((a,b)=>a.cls-b.c
 // Tracks: a dark line with pale ties, as on paper maps.
 function rail(ctx,w){ctx.lineCap='butt';ctx.strokeStyle='#17140f';ctx.lineWidth=w*1.7;ctx.stroke(track);ctx.strokeStyle='#d8cdb9';ctx.lineWidth=w;ctx.setLineDash([w*2.4,w*2]);ctx.stroke(track);ctx.setLineDash([]);ctx.lineCap='round'}
 // Metro lines, as far as the installed city goes.
-const tubes=metros.map(({color,track,stations})=>{
+const tubes=metros.map(({color,track,stations,tail=-Infinity})=>{
   const path=new Path2D();let run=[]
   const close=()=>{if(run.length>1)line(path,run);run=[]}
-  if(stations.length)for(const q of track)if(beyond(q.x,q.z)<60)run.push(q);else close()
+  if(stations.length)for(const q of track)if(q.z>tail&&beyond(q.x,q.z)<60)run.push(q);else close()
   close();return {color,path}
 })
 function subway(ctx,w){ctx.lineWidth=w;ctx.globalAlpha=.75;for(const {color,path} of tubes){ctx.strokeStyle=color;ctx.stroke(path)}ctx.globalAlpha=1}
@@ -147,9 +147,11 @@ export function atlas(g){
   ctx.setTransform(1,0,0,1,0,0)
   const used=[],size=12.5*k;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round'
   if(far)for(const r of regions){
-    const x=X(r.x),y=Y(r.z),big=Math.min(34,Math.max(17,(r.x1-r.x0)*camera.s*.13))*k
+    const x=X(r.x),y0=Y(r.z),big=Math.min(34,Math.max(17,(r.x1-r.x0)*camera.s*.13))*k
     ctx.font='700 '+big+'px "Barlow Condensed"';const w=ctx.measureText(r.name).width
-    used.push({x,y,a:w/2+6*k,h:big*.7});ctx.strokeStyle='#1f1c1b';ctx.lineWidth=6*k;ctx.strokeText(r.name,x,y);ctx.fillStyle=r.tint;ctx.fillText(r.name,x,y)
+    // Neighbours' names must not run into each other: step up or down.
+    const half=w/2+6*k,tall=big*.55,y=[0,1,-1,2,-2,3,-3].map(n=>y0+n*big*.6).find(y=>!used.some(q=>Math.abs(q.x-x)<q.a+half&&Math.abs(q.y-y)<q.h+tall))??y0
+    used.push({x,y,a:half,h:tall});ctx.strokeStyle='#1f1c1b';ctx.lineWidth=6*k;ctx.strokeText(r.name,x,y);ctx.fillStyle=r.tint;ctx.fillText(r.name,x,y)
   }
   for(const l of labels){
     if(l.cls>3&&camera.s<.85||l.cls>2&&camera.s<.42||camera.s<.2)continue

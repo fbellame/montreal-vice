@@ -1,0 +1,24 @@
+{
+  "id": "cote-saint-luc",
+  "nom": "Côte-Saint-Luc",
+  "secteurs": [
+    "Côte-Saint-Luc"
+  ],
+  "departs": [
+    {
+      "nom": "Le boulevard Cavendish",
+      "lieu": [
+        "Boulevard Cavendish",
+        "Chemin de la Côte-Saint-Luc"
+      ]
+    }
+  ],
+  "auteurs": [
+    {
+      "github": "fbellame",
+      "modele": "claude-opus-5-6"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

@@ -13,7 +13,7 @@ const make=(id,files)=>{const d=join(temp,id);mkdirSync(d);for(const [f,s] of Ob
 test.after(()=>rmSync(temp,{recursive:true}))
 
 test('every example makes a pack that passes',()=>{
-  const types=readdirSync(join(root,'modeles'));assert.ok(types.length>=5)
+  const types=readdirSync(join(root,'modeles')).filter(t=>!t.startsWith('.'));assert.ok(types.length>=5)
   for(const t of types)assert.equal(run('nouveau.mjs',['essai-'+t,t],{DANS:temp}).code,0)
   const r=run('check.mjs',types.map(t=>join(temp,'essai-'+t)));assert.equal(r.code,0,r.out)
 })

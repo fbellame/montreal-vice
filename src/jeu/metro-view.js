@@ -197,10 +197,12 @@ export function metroView(){
       for(let z=z0+18;z<z1-8;z+=34)for(const f of [0,Math.PI]){card(way,2.6,.33,c+k*4.1,DECK+3.3,z+(f?-.04:.04),f);B.add(c+k*4.1,DECK+3.3,z,2.66,.37,.06,INK)}
     }
     // Signs to the other line: over the mouths of the corridors, on both sides.
-    for(const o of st.parts.slice(1)){
-      const w=label('CORRESPONDANCE   '+o.line.name,1024,96,o.line.color,o.line.ink,.6)
-      for(const k of [-1,1])for(const q of mouths(k))card(w,3.8,.36,c+k*(BACK-.04),DECK+3.62,(q.z0+q.z1)/2,k>0?-Math.PI/2:Math.PI/2)
-      for(const h of st.halls)if(h.plain)for(const q of around)if(q.kind==='room'&&q.z0<h.z1&&q.z1>h.z0)for(const k of [-1,1])if(Math.abs((k>0?q.x0:q.x1)-c-k*BACK)<.05)card(w,3.8,.36,c+k*(BACK-.04),HALL+3.14,(q.z0+q.z1)/2,k>0?-Math.PI/2:Math.PI/2)
+    // Corridors from the platforms go down, those from the halls go up.
+    for(const deeper of [true,false]){
+      const to=st.parts.slice(1).filter(o=>o.dy<st.dy===deeper).sort((a,b)=>Math.abs(a.dy-st.dy)-Math.abs(b.dy-st.dy));if(!to.length)continue
+      const w=label('CORRESPONDANCE   '+to.map(o=>o.line.name).join('  ·  '),1024,96,to[0].line.color,to[0].line.ink,.6)
+      if(deeper)for(const k of [-1,1])for(const q of mouths(k))card(w,3.8,.36,c+k*(BACK-.04),DECK+3.62,(q.z0+q.z1)/2,k>0?-Math.PI/2:Math.PI/2)
+      else for(const h of st.halls)if(h.plain)for(const q of around)if(q.kind==='room'&&q.z0<h.z1&&q.z1>h.z0)for(const k of [-1,1])if(Math.abs((k>0?q.x0:q.x1)-c-k*BACK)<.05)card(w,3.8,.36,c+k*(BACK-.04),HALL+3.14,(q.z0+q.z1)/2,k>0?-Math.PI/2:Math.PI/2)
     }
     for(const [x0,q0,x1,q1,k] of st.benches){span(x0,DECK+.4,q0,x1,DECK+.48,q1,0x9a6a3c,B);for(const z of [q0+.3,q1-.3])B.add((x0+x1)/2,DECK+.2,z,.4,.4,.08,INK);B.add(c+k*(BACK-.4),DECK+.4,q1+.9,.45,.8,.45,0x3d6b57)}
 

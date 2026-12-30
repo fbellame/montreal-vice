@@ -1,0 +1,27 @@
+{
+  "id": "cote-des-neiges",
+  "nom": "Côte-des-Neiges",
+  "secteurs": [
+    "Édouard-Montpetit",
+    "Parc-Kent",
+    "Savane",
+    "Snowdon"
+  ],
+  "departs": [
+    {
+      "nom": "L’oratoire",
+      "lieu": [
+        "Chemin Queen-Mary",
+        "Avenue Decelles"
+      ]
+    }
+  ],
+  "auteurs": [
+    {
+      "github": "fbellame",
+      "modele": "claude-opus-5-6"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

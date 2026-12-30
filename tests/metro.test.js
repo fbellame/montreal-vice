@@ -28,7 +28,7 @@ function explore(way,g){
 
 test('every station within reach is there, with all its doors',()=>{
   assert.deepEqual([...new Set(stations.map(s=>s.name))].sort(),surveyed.map(m=>m.name).sort())
-  assert.deepEqual(stations.map(s=>entrances.filter(e=>e.st===s).length),[5,3,6,2,2,5,0,2,1,3])
+  assert.deepEqual(stations.map(s=>entrances.filter(e=>e.st===s).length),[5,3,6,2,2,5,0,2,1,3,2,1,2,7,0,0])
   for(const e of entrances){
     const near=surveyed.find(m=>m.name===e.st.name);assert.ok(dist(near,e)<260,e.name)
     assert.ok(e.sign,'sans totem : '+e.name)
@@ -112,6 +112,18 @@ test('one can ride from Laurier to Sherbrooke, on to the turn, and back up at Mo
   const out=entrances.find(e=>e.st===stations[1]);Object.assign(p,out.in,{base:0});g.interact()
   assert.equal(g.metro,null);assert.equal(p.base,0);assert.ok(dist(p,out.out)<.01)
 })
+test('one changes at Berri-UQAM on foot, from Orange down to Green, then down to Yellow',()=>{
+  const g=quiet(),[orange,green,yellow]=stations.filter(s=>s.name==='Berri-UQAM'),p=onFoot(g,entrances.find(e=>e.st===orange).out);g.interact()
+  assert.deepEqual([orange,green,yellow].map(s=>s.line.id),['orange','verte','jaune'])
+  Object.assign(p,{x:69,z:2003,base:DECK});const m=g.metro
+  const go=(x,z,y)=>{for(let t=0;t<60&&Math.hypot(x-p.x,z-p.z)>.4;t+=1/60){p.a=Math.atan2(x-p.x,p.z-z);g.update(1/60,{...idle,up:true})}assert.ok(Math.hypot(x-p.x,z-p.z)<.5,'arrêté à '+p.x.toFixed(1)+' '+p.z.toFixed(1));assert.ok(Math.abs(p.base-y)<.3,'hauteur '+p.base)}
+  assert.equal(m.platform(p),orange)
+  go(-40.5,2003,DECK);go(-40.5,1998,DECK);go(-34,1998,DECK);go(-14,1998.2,DECK+green.dy);assert.equal(m.platform(p),green)
+  go(-14,2012,DECK+green.dy);go(-41,2012,DECK+green.dy);go(-41,2022,DECK+green.dy);go(-41,2040,DECK+yellow.dy);assert.equal(m.platform(p),yellow)
+  const k=1;Object.assign(p,{x:yellow.c+k*(EDGE+.6),z:yellow.mid.z+2.4,a:-Math.PI/2,speed:0})
+  for(let t=0;t<PERIOD&&m.aboard===null;t+=1/60)g.update(1/60,{...idle,up:true})
+  assert.equal(m.ride.line.id,'jaune');assert.equal(p.base,DECK+yellow.dy)
+})
 test('running about never leaves the floor, and closing doors never trap anyone',()=>{
   const g=quiet(),p=onFoot(g,entrances[0].out);g.interact()
   for(let i=0;i<150;i++){
@@ -141,7 +153,7 @@ test('one changes at Jean-Talon on foot, from the Orange line to a Blue train fo
   assert.equal(m.station,fabre);assert.equal(m.name,'Quai Saint-Michel')
 })
 test('the Blue line runs on from Fabre to Outremont and Édouard-Montpetit, round its bends',()=>{
-  const blue=lines[1];assert.deepEqual(blue.stations.map(s=>s.name),['Édouard-Montpetit','Outremont','Jean-Talon','Fabre'])
+  const blue=lines[1];assert.deepEqual(blue.stations.map(s=>s.name),['Édouard-Montpetit','Outremont','Acadie','Parc','De Castelnau','Jean-Talon','Fabre'])
   for(const l of lines){
     for(let i=1;i<l.track.length;i++)assert.ok(Math.abs(l.track[i].a-l.track[i-1].a)<.05,l.id+' : coude à '+l.track[i].x.toFixed()+' '+l.track[i].z.toFixed())
     // Straight along the platforms, or the train would cut into them.
@@ -150,7 +162,7 @@ test('the Blue line runs on from Fabre to Outremont and Édouard-Montpetit, roun
 })
 test('without its districts, a station and its line are left out',async()=>{
   const code="import('./src/jeu/metro.js').then(m=>console.log(JSON.stringify([m.stations.map(s=>s.name),m.trains(0).map(t=>t.line.id)])))"
-  const {stdout}=await promisify(execFile)(process.execPath,['-e',code],{env:{...process.env,SANS:'petite-patrie,rosemont,outremont'},cwd:new URL('..',import.meta.url)})
+  const {stdout}=await promisify(execFile)(process.execPath,['-e',code],{env:{...process.env,SANS:'petite-patrie,rosemont,outremont,parc-extension,villeray,ville-marie,cote-des-neiges,mont-royal'},cwd:new URL('..',import.meta.url)})
   const [names,running]=JSON.parse(stdout);assert.deepEqual(names,['Sherbrooke','Mont-Royal','Laurier']);assert.deepEqual([...new Set(running)],['orange'])
 })
 test('the metro shuts out the street: no police, no summoned car, no accidental goals',()=>{
