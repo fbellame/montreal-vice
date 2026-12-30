@@ -30,7 +30,6 @@ a{color:var(--sun)}small{color:#cbbfab;font-size:12px}
 #menu:not([hidden])~#toast{z-index:9}
 #prompt{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);background:var(--shade);font-weight:700;font-size:17px;padding:11px 18px;border-color:#f4ead866}#prompt.there{bottom:auto;transform:translate(-50%,-100%);background:none;border:0;padding:4px;font:700 21px "Barlow Condensed";text-shadow:0 0 3px #000,0 1px 5px #000}
 #pin{position:absolute;transform:translate(-50%,-100%);font:700 17px "Barlow Condensed";background:var(--sun);color:var(--ink);padding:1px 8px;border-radius:3px;text-shadow:none}
-#gps{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;text-shadow:0 0 3px #000,0 1px 6px #000}#gps[hidden]{display:none}#gps svg{width:42px;height:42px;fill:var(--sun);flex:none;filter:drop-shadow(0 1px 3px #000b)}#gps[data-turn=gauche] svg{transform:rotate(-90deg)}#gps[data-turn=droite] svg{transform:rotate(90deg)}#gps[data-turn=demi-tour] svg{transform:rotate(180deg)}#gps strong{display:block;font:700 25px/1.1 "Barlow Condensed";white-space:nowrap}#gps span{font-size:14px}
 #go{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);font:400 150px "Racing Sans One"}
 #place{position:absolute;left:22px;bottom:20px;display:flex;align-items:flex-end;gap:14px}
 #radar-button{padding:0;border:3px solid var(--paper);border-radius:50%;overflow:hidden;width:186px;height:186px;background:#2b2826}#radar{width:100%;height:100%;display:block}
@@ -69,7 +68,7 @@ nav{display:flex;gap:4px}nav button{flex:1;padding:9px 4px;font:600 17px "Barlow
 @media(max-width:1080px){#help{display:none}}
 @media(max-width:820px){#title{background:#171310d9}#menu{grid-template-columns:1fr;grid-template-rows:42vh 1fr}#menu aside{border-left:0;border-top:1px solid var(--line);padding:12px}}
 @media(pointer:coarse){
-  #gps{top:258px;gap:8px}#gps svg{width:32px;height:32px}#gps strong{font-size:21px}#named{bottom:44vh;right:16px}#mission #kind{font-size:20px}#choices button{padding:14px 6px}
+  #named{bottom:44vh;right:16px}#mission #kind{font-size:20px}#choices button{padding:14px 6px}
   #toast{top:33%;font-size:20px}#help,#prompt kbd,#choices kbd,#retry kbd{display:none}#radar-button{width:116px;height:116px}#place{left:12px;bottom:auto;top:128px;align-items:flex-start}#street{font-size:20px;max-width:120px}
   #mission{left:10px;top:10px;padding:8px 11px;width:min(250px,54vw)}#mission strong{font-size:19px}#status{right:12px;top:10px;width:132px}#cash{font-size:26px}
   #dash{bottom:170px;right:12px;width:110px}#speed{font-size:42px}#prompt{bottom:auto;top:44%}

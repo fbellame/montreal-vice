@@ -1,5 +1,5 @@
-// Turn-by-turn guidance along a route: what is left of it, and the next turn.
-import {bearing,delta,dist,nearestRoad} from './city.js'
+// What is left of a route, and points along it.
+import {dist} from './city.js'
 
 // The route from where the player is: points, distance at each, and its length.
 export function ahead(path,p){
@@ -22,25 +22,5 @@ export function sampler(line){
     const a=line.points[i-1],b=line.points[i]||a,l=line.at[i]-line.at[i-1]||1,k=(s-line.at[i-1])/l
     return {x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k,a:Math.atan2(b.x-a.x,a.z-b.z)}
   }
-}
-const nameAt=q=>nearestRoad(q,r=>r.cls<6)?.road.name||''
-// {type:'gauche'|'droite'|'demi-tour'|'arrivee', d, name, total}
-export function maneuver(path,p){
-  const line=ahead(path,p);if(!line)return null
-  const {length,total}=line,at=sampler(line),head=(s,n)=>bearing(at(s),at(s+n))
-  if(length>30&&Math.abs(delta(head(5,14),p.a))>2.1)return {type:'demi-tour',d:0,name:nameAt(at(20)),total}
-  // Not facing the route yet: at a corner, or about to set off sideways.
-  const off=length>12?delta(head(5,7),p.a):0
-  if(Math.abs(off)>.75)return {type:off<0?'gauche':'droite',d:0,name:nameAt(at(18)),total}
-  const bend=s=>delta(head(s+3,9),head(Math.max(0,s-12),9))
-  for(let s=6;s<length-10;s+=3){
-    let turn=bend(s);if(Math.abs(turn)<.6)continue
-    // The sharpest spot of this bend is the corner itself.
-    let peak=s;for(let k=s+3;k<Math.min(s+18,length-10);k+=3){const v=bend(k);if(Math.abs(v)>Math.abs(turn)){turn=v;peak=k}}
-    const name=nameAt(at(peak+18)),before=nameAt(at(Math.max(0,peak-18)))
-    if(name===before&&Math.abs(turn)<1.05){s=peak+12;continue} // the street itself bends
-    return {type:turn<0?'gauche':'droite',d:peak,name,total}
-  }
-  return {type:'arrivee',d:total,name:'',total}
 }
 export const metres=d=>d>=950?(d/1000).toFixed(1).replace('.',',')+' km':d<30?Math.round(d)+' m':Math.round(d/10)*10+' m'

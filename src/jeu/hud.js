@@ -2,7 +2,7 @@ import {spot} from './cast.js'
 import {rails,cycle,along,areas,roads,roadsNear,buildings,box,quartiers,limits,metro,beyond} from './city.js'
 import {entrances,track as orange} from './metro.js'
 import {stations as gas} from './gas.js'
-import {maneuver,metres} from './gps.js'
+import {ahead,metres} from './gps.js'
 import {dist,delta,missions,specs,treasures,short} from './game.js'
 
 export const el=id=>document.getElementById(id)
@@ -159,10 +159,9 @@ export function update(g){
   text('kind',j.active?j.active.name:j.taxi?'Taxi · course '+(j.fares+1):g.destination?'GPS':contact?'Quelqu’un te cherche':'La ville est à toi')
   text('objective',j.active?j.text:j.taxi?(j.taxi.rider?'Course à '+j.taxi.pay+' $':'Client en attente'):g.destination?.mission?g.destination.mission.contact:g.destination?g.destination.name||'Ruelle':contact?contact.contact:treasures.length-g.found.size+' bagels dorés à trouver')
   const goal=g.target,far=goal?dist(p,goal):0
-  const away=metres(leg??far),there=g.destination?.mission&&far<15
+  const away=metres(g.guided&&!g.sheltered&&ahead(g.path,p)?.total||far),there=g.destination?.mission&&far<15
   text('detail',j.active&&j.current?.foot&&g.car&&far<30?'Arrête-toi et descends avec E : la suite se fait à pied':j.active?(goal?away:''):j.text?j.text+(goal?' · '+away:''):(goal?there?g.heat?'Sème la police avant de lui parler':'Arrête-toi et appuie sur E':away+(g.destination?.mission?' · '+goal.name:contact&&!g.destination?' · '+contact.place.name+' · G : m’y guider':''):'Explore les ruelles'))
   const left=j.taxi?.rider?j.taxi.time:j.time;text('clock',left>0?Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'):'');el('clock').classList.toggle('low',left<15)
-  directions(g)
   const a=g.action,over=j.result&&g.clock<j.resultUntil&&!j.active;show('prompt',a&&!a.quiet&&!(over&&a.type==='talk'));if(a)el('prompt').lastElementChild.textContent=a.label
   show('go',j.hold>0);if(j.hold>0)text('go',Math.ceil(j.hold))
   el('hit').style.opacity=Math.min(.75,g.flash)
@@ -178,15 +177,6 @@ export function update(g){
   const named=j.active&&g.clock<j.titled&&!c;show('named',named);if(named)text('named',j.active.name)
   const r=j.result,on=r&&g.clock<j.resultUntil&&!j.active;show('result',on&&!c)
   if(on){el('result').className=r.won?'won':'lost';text('verdict',r.title);text('result-text',r.won?'':r.text);text('result-pay',r.pay?'+'+r.pay.toLocaleString('fr-CA')+' $':'');show('retry',!!r.retry)}
-}
-// The next turn, in large type.
-let asked=0,leg=null
-function directions(g){
-  const now=performance.now();if(now-asked<120)return;asked=now
-  const m=g.guided&&!g.sheltered&&!(g.jobs.hold>0)&&g.path?maneuver(g.path,g.player):null,on=m&&m.total>18;leg=on?m.total:null;show('gps',on);if(!on)return
-  el('gps').dataset.turn=m.type
-  text('turn',m.type==='demi-tour'?'Fais demi-tour':m.type==='arrivee'?'Tout droit':m.d<14?'À '+m.type:'À '+m.type+' dans '+metres(m.d))
-  text('onto',m.type==='arrivee'?'Arrivée dans '+metres(m.total):m.name||'Ruelle')
 }
 export function pinTarget(g,project){
   const q=g.target,on=q&&!g.metro&&(g.jobs.active||g.jobs.taxi||g.destination)
