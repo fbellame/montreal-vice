@@ -63,7 +63,7 @@ export function castView(scene){
   let shot=null
   function people_(game,t,dt){
     const p=game.player,j=game.jobs,seen=new Set()
-    if(!game.sheltered&&!j.taxi)for(const m of j.active?[j.active]:j.available){
+    if(!game.sheltered)for(const m of j.waiting){
       if(dist(m.place,p)>220)continue
       const q=spot(m,p,game.parked);if(!q)continue
       let o=people.get(m.id);if(!o){o=person(m.look);o.mark=new T.Mesh(cone,sign);o.mark.position.y=2.5;o.add(o.mark);people.set(m.id,o);scene.add(o)}
@@ -71,7 +71,7 @@ export function castView(scene){
       seen.add(m.id);o.visible=true;o.position.set(q.x,.13,q.z)
       o.rotation.y=-(scene_?q.a+clamp(delta(game.chat.angle,q.a),-.9,.9)*.8:q.a)
       o.mark.visible=!scene_&&!j.active;o.mark.position.y=2.35+Math.sin(t*3)*.07;o.mark.rotation.y=t*1.6;o.mark.scale.setScalar(clamp(near/22,1,5))
-      o.live(t,dt,{talk:scene_&&game.chat.talking?1:0,wave:!scene_&&!j.active&&near<32&&near>4?1:0,face:scene_?game.chat.angle+(game.chat.beat%2?.12:-.12):near<14?bearing(q,p):null})
+      o.live(t,dt,{talk:scene_&&game.chat.talking?1:0,wave:!scene_&&!j.active&&near<(j.taxi?90:32)&&near>4?1:0,face:scene_?game.chat.angle+(game.chat.beat%2?.12:-.12):near<14?bearing(q,p):null})
     }
     for(const [id,o] of people)if(!seen.has(id)){if(people.size>6){scene.remove(o);people.delete(id)}else o.visible=false}
   }

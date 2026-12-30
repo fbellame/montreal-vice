@@ -88,7 +88,7 @@ function panel(){
       ...(import.meta.env.DEV?[button('Sauter là',()=>{game.follow(m);game.begin(m.place);toggleMenu()})]:[]),
       game.destination?.mission===m?button('GPS actif',()=>toggleMenu(),'on'):button('Y aller',lead(m))])))
     for(const m of j.all.filter(m=>!j.open(m)))box.append(row('🔒 Mission à débloquer','Termine d’abord : '+m.needs.filter(id=>!j.done.includes(id)).map(id=>{const o=missions.find(o=>o.id===id);return o?j.open(o)?o.name:'la mission précédente':'une mission d’un pack absent'}).join(', ')))
-    box.append(row('Taxi','Prends des clients avec T, dans n’importe quel char.',...(j.active?[]:[button(j.taxi?'Arrêter':'Commencer',()=>{const was=j.taxi;j.toggleTaxi();if(!was&&j.taxi)toggleMenu()})])))
+    box.append(row('Taxi','En char, appuie sur T : va chercher le client, arrête-toi pour qu’il monte, puis dépose-le à temps. Chaque course de suite paie plus. T pour arrêter.',...(j.active?[]:[button(j.taxi?'Arrêter':'Commencer',()=>{const was=j.taxi;j.toggleTaxi();if(!was&&j.taxi)toggleMenu()})])))
     box.append(row('Planque',game.home.name,button('Y aller',guide(game.home))),row('Bagels dorés',game.found.size+' sur '+treasures.length+' trouvés dans les ruelles : dix par quartier. Ils apparaissent sur le radar de près.'))
   }else if(tab==='garage'){
     const colors=document.createElement('div');colors.className='paints'

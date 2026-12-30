@@ -1,9 +1,10 @@
 // Story jobs and the taxi. Missions come from the packs; their contacts and
 // businesses are fictional, and every place is a real intersection.
-import {corner,route,measure,dist,nearestRoad,along,roads,beyond,generator,quartiers} from './city.js'
+import {corner,delta,route,measure,dist,nearestRoad,along,roads,beyond,generator,quartiers} from './city.js'
 import {packs,refused} from './packs.js'
 import {steps,sample} from './steps.js'
 import {look} from './cast.js'
+import {ahead,sampler} from './gps.js'
 
 export const short=n=>n.replace(/^(Rue|Avenue|Boulevard) (de la |de l'|des |du |de |d')?/,'').replace(/ (Est|Ouest)$/,'')
 // A place is a real corner, ["street","street"], or {x,z,nom}.
@@ -50,6 +51,8 @@ export class Jobs{
   get all(){return missions.filter(m=>!m.pack.failed&&m.steps.every(s=>this.kinds[s.type]&&!this.kinds[s.type].pack?.failed))}
   open(m){return m.needs.every(id=>this.done.includes(id))}
   get available(){return this.all.filter(m=>this.open(m))}
+  // Whoever waits on a sidewalk now: contacts, or the taxi's next client.
+  get waiting(){return this.taxi?this.taxi.rider?[]:[this.taxi.client]:this.active?[this.active]:this.available}
   // Missions left to do, closest first.
   todo(p){return this.available.filter(m=>!this.done.includes(m.id)).sort((a,b)=>dist(a.place,p)-dist(b.place,p))}
   get contact(){
@@ -96,7 +99,10 @@ export class Jobs{
   }
   get text(){
     const s=this.current
-    if(this.taxi)return this.taxi.rider?'Dépose le client : '+this.taxi.to.name:'Va chercher le client'
+    if(this.taxi){
+      const t=this.taxi,near=dist(this.game.player,t.rider?t.to:t.from)<32
+      return near?t.rider?'Arrête-toi ici':'Arrête-toi, on va monter':'Suis les flèches'
+    }
     if(!s)return ''
     return this.kinds[s.type].text?.(s,this)??s.text
   }
@@ -141,40 +147,52 @@ export class Jobs{
     const g=this.game
     if(this.taxi){this.stopTaxi('Taxi terminé');return}
     if(this.active||!g.car||g.car.style===5){g.message(this.active?'Finis d’abord ta mission':'Il te faut un char pour faire du taxi','warn');return}
-    this.fares=0;this.fare()
+    g.setDestination(null);this.fares=0;this.fare();this.titled=g.clock+4;g.event('','gate')
   }
   stopTaxi(message){if(this.taxi){this.taxi=null;if(message)this.game.message(message)}}
   fare(){
     const p=this.game.player
-    this.taxi={from:pickup(p,90,320),rider:false,time:0,look:Math.floor(Math.random()*6)}
+    const from=pickup(p,90,320),id='taxi/'+(this.clients=(this.clients||0)+1)
+    this.taxi={from,rider:false,time:0,client:{id,place:from,look:look(id+Math.random())}}
   }
   drive(dt){
     const g=this.game,t=this.taxi,p=g.player
     if(!g.car){this.stopTaxi('Taxi terminé');return}
-    const stopped=Math.abs(p.speed)<1.5
+    const stopped=Math.abs(p.speed)<3
     if(!t.rider){
-      if(dist(p,t.from)<8&&stopped){
+      if(dist(p,t.from)<11&&stopped){
         t.rider=true;t.to=pickup(p,500,1500)
         const l=measure(route(p,t.to));t.time=l/10+18;t.pay=Math.round(8+l*.045)
-        g.event('','ok')
+        g.event('','ok');g.say('Client',t.to.name+'. '+ASKS[Math.floor(Math.random()*ASKS.length)])
       }
       return
     }
     t.time-=dt
-    if(t.time<=0){this.stopTaxi('Le client est parti sans payer');g.event('','alert');return}
-    if(dist(p,t.to)<10&&stopped){
+    if(t.time<=0){this.stopTaxi('Trop long : le client est parti sans payer. T pour recommencer');g.event('','alert');return}
+    if(dist(p,t.to)<12&&stopped){
       const tip=Math.round(t.time*.6);this.fares++
       const pay=(t.pay+tip)*(1+Math.min(10,this.fares-1)*.1)
       g.cash+=Math.round(pay);g.message('Course payée   +'+Math.round(pay)+' $','win');this.fare()
     }
   }
 }
+const ASKS=['Pis pèse dessus, je suis en retard.','Passe pas par les cônes, s’il te plaît.','Je te laisse choisir le chemin.','Mon bus est jamais passé.','Fais attention aux nids-de-poule.','Tu prends-tu la carte ?']
+// Somewhere to stop, on a way that starts in front of the player rather than behind.
 function pickup(p,min,max){
+  let best=null
+  for(let i=0;i<14;i++){
+    const q=curb(p,min,max),way=ahead(route(p,q),p),off=way&&way.length>12?Math.abs(delta(sampler(way)(10).a,p.a)):0
+    if(!best||off<best.off)best={q,off}
+    if(off<.6)break
+  }
+  return best.q
+}
+function curb(p,min,max){
   for(let i=0;i<400;i++){
     const r=roads[Math.floor(Math.random()*roads.length)]
     if(r.cls===5||!r.name||r.length<30)continue
     const q=along(r,r.length/2,1,r.width/2-1),d=dist(p,q)
-    if(d>min&&d<max&&!beyond(q.x,q.z))return {x:q.x,z:q.z,name:short(r.name)}
+    if(d>min&&d<max&&!beyond(q.x,q.z))return {x:q.x,z:q.z,name:r.name}
   }
   return {...start}
 }

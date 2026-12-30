@@ -7,7 +7,6 @@ import {Batch,cylinder} from '../art.js'
 import {env} from './materials.js'
 import {halo,pool} from './props.js'
 import {level,elevated} from './levels.js'
-import {shelter} from './sidewalks.js'
 import {SCALE} from './game.js'
 
 const PAINT=0x010203,mark=new T.Color(PAINT)
@@ -47,9 +46,6 @@ function bike(){
   b.box(0,.8,-.42,.07,.75,.07,PAINT,.22);b.box(0,1.13,-.34,.62,.05,.05,grey);b.box(0,.86,-.62,.34,.24,.24,0x26282b);b.glow(0,.72,-.72,.08,.07,.04,0xffffff)
   b.build(g);return g
 }
-// Contacts and fares wait on the sidewalk, not in the roadway.
-const spots=new WeakMap(),spot=o=>{if(!spots.has(o)){const q=shelter({x:o.x,z:o.z,base:0})||o;spots.set(o,{x:q.x,z:q.z})}return spots.get(o)}
-const facing=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z)
 const wrap=new T.Object3D(),tint=new T.Color()
 wrap.rotation.order='YXZ'
 class Swarm{
@@ -111,10 +107,6 @@ export function fleet(scene){
       for(const l of [game.traffic,game.parked,game.loose,game.cops,game.jobs.rivals])l.forEach(car)
       for(const c of game.docks)if(!c.gone)car(c)
       for(const n of game.peds)person(n,t,game.season===2)
-      const rider=game.jobs.taxi
-      if(rider&&!rider.rider)person({id:3,...spot(rider.from),a:facing(spot(rider.from),p),phase:0,still:true,pause:1,color:0xe7c25c,pants:0x2a2d3a,skin:0xd9a27a,hair:0x2a1c14,fall:0,flee:0},t,false)
-      const m=game.jobs.contact
-      for(const c of game.jobs.available)if(!game.jobs.active&&Math.hypot(c.place.x-p.x,c.place.z-p.z)<120)person({id:4,...spot(c.place),a:facing(spot(c.place),p),phase:0,still:true,pause:c===m?1:0,color:c===m?0xe0382b:0x2f6f8f,pants:0x23232b,skin:0xe2b48c,hair:0x5a2f1c,fall:0,flee:0},t,false)
       beamMat.opacity=.42*night
       for(const s of sets)for(const [q] of s)q.flush()
       for(const q of [beams,tail])q.flush()
