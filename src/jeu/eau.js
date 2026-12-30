@@ -1,19 +1,42 @@
 // The river, the canal and the ponds: what is water, and what crosses it. Water
 // is painted flat at street level, so bridges are simply the streets laid over it.
-import {areas,paths,cycle,rails,roadsNear,nearestOn,within,box,Grid} from './city.js'
+import {areas,paths,cycle,rails,roadsNear,nearestOn,box,extent,Grid} from './city.js'
 
 const CELL=40,waters=areas.filter(a=>a.kind===5).map(a=>({...a,box:box(a.p)})).filter(a=>(a.box[2]-a.box[0])*(a.box[3]-a.box[1])>60)
-const soaked=(x,z)=>waters.some(({p,holes,box:b})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&within(p,x,z)&&!holes.some(h=>within(h,x,z)))
-// Squares that no shore crosses have one answer, worked out once.
+// The river has thousands of corners. By bands of latitude, few matter at a time;
+// islands count as edges like the shore, so crossing them turns water into land.
+const BAND=100
+for(const w of waters){
+  w.bands=new Map()
+  for(const r of [w.p,...w.holes])r.forEach((b,i)=>{
+    const a=r.at(i-1);if(a.z===b.z)return
+    for(let j=Math.floor(Math.min(a.z,b.z)/BAND);j<=Math.floor(Math.max(a.z,b.z)/BAND);j++){if(!w.bands.has(j))w.bands.set(j,[]);w.bands.get(j).push([a,b])}
+  })
+}
+const ponds=new Map(),around=(x,z)=>{
+  const i=Math.floor(x/400),j=Math.floor(z/400),k=i*4096+j
+  if(!ponds.has(k))ponds.set(k,waters.filter(({box:b})=>b[0]<=(i+1)*400&&b[2]>=i*400&&b[1]<=(j+1)*400&&b[3]>=j*400))
+  return ponds.get(k)
+}
+const soaked=(x,z)=>around(x,z).some(({bands,box:b})=>{
+  if(x<b[0]||x>b[2]||z<b[1]||z>b[3])return false
+  let c=false
+  for(const [p,q] of bands.get(Math.floor(z/BAND))||[])if((p.z>z)!==(q.z>z)&&x<(q.x-p.x)*(z-p.z)/(q.z-p.z)+p.x)c=!c
+  return c
+})
+// Squares that no shore crosses have one answer, worked out once. The river goes
+// on for sixty kilometres: only its shores near the city count.
+const near=(a,b)=>Math.max(a.x,b.x)>extent[0]-500&&Math.min(a.x,b.x)<extent[2]+500&&Math.max(a.z,b.z)>extent[1]-500&&Math.min(a.z,b.z)<extent[3]+500
 const shores=new Grid(CELL),known=new Map()
 for(const {p,holes} of waters)for(const r of [p,...holes])r.forEach((b,i)=>{
   // A long edge would fill its whole bounding box: walk along it instead.
-  const a=r.at(i-1),n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/CELL)||1
+  const a=r.at(i-1);if(!near(a,b))return
+  const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/CELL)||1
   for(let k=0;k<n;k++){const u={x:a.x+(b.x-a.x)*k/n,z:a.z+(b.z-a.z)*k/n},v={x:a.x+(b.x-a.x)*(k+1)/n,z:a.z+(b.z-a.z)*(k+1)/n};shores.add(1,Math.min(u.x,v.x),Math.min(u.z,v.z),Math.max(u.x,v.x),Math.max(u.z,v.z))}
 })
 export function water(x,z){
   if(shores.at(x,z).length)return soaked(x,z)
-  const i=Math.floor(x/CELL),j=Math.floor(z/CELL),k=i+','+j
+  const i=Math.floor(x/CELL),j=Math.floor(z/CELL),k=i*4096+j
   if(!known.has(k))known.set(k,soaked((i+.5)*CELL,(j+.5)*CELL))
   return known.get(k)
 }

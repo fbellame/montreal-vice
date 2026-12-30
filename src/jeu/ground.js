@@ -2,7 +2,7 @@
 // at any angle. Each district brings its own coats; since every district lays
 // its asphalt at the same moment, a street shows no seam where two of them meet.
 import * as T from 'three'
-import {looks,areas,paths,roads,rails,nodes,along,holes,generator,dist,extent} from './city.js'
+import {looks,areas,paths,roads,rails,nodes,along,holes,generator,dist,distanceTo,extent} from './city.js'
 import {roadLevel,passOf,passes} from './levels.js'
 import {trim,markings} from './cycling.js'
 import {surface} from './materials.js'
@@ -81,6 +81,16 @@ export const [WEST,NORTH,EAST,SOUTH]=[extent[0]-4000,extent[1]-4000,extent[2]+40
 export function land(scene){
   const seen=[]
   const base=coat();base.pen(LOT,0x9c9484);base.quad(WEST,NORTH,WEST,SOUTH,EAST,SOUTH,EAST,NORTH);scene.add(base.mesh(-9))
+  // Water belongs to the whole city: the river runs along districts that may not
+  // be loaded. Above their parks, under their paths.
+  const blue=coat();blue.pen(WATER,0x3f8f9b);for(const a of areas)if(a.kind===5)blue.fill(a.p,a.holes)
+  const sea=blue.mesh(-7.95);sea.frustumCulled=false;scene.add(sea)
+  // So do the few streets, like the Victoria bridge, that go far from their district.
+  const long=roads.filter(r=>r.cls<5&&r.length>700&&r.p.some(o=>distanceTo(r.q,o)>900))
+  for(const [type,hex,more,order,reach] of [[CONCRETE,0xb9b4aa,4.4,-7,FAR],[PAINT,0xd8d4ca,.34,-6.5,EDGE],[ASPHALT,0x4b4b50,0,-6,FAR]]){
+    const c=coat();c.pen(type,hex);for(const r of long){c.at(...middle(r));c.ribbon(r.p,r.width+more)}
+    for(const t of c.tiles(order,reach)){scene.add(t.mesh);seen.push(t)}
+  }
   // Ballast, then ties. The steel itself is solid, see passes.js.
   const {at,pen,ribbon,tiles:spread}=coat(),bridges=passes.filter(P=>P.rail),lifted=q=>bridges.some(P=>{const v=P.local(q.x,q.z);return Math.abs(v.s)<60&&P.height(v.t)!==0})
   const lines=rails.flatMap(p=>p.some((q,i)=>i&&bridges.some(P=>dist(P,q)<400+dist(q,p[i-1])))?cut(p,lifted):[p])
@@ -117,8 +127,8 @@ export function* ground(q,scene){
   const seen=[]
   let {at,pen,quad,disc,ribbon,fill,tiles}=coat()
   const next=(order,reach)=>{for(const t of tiles(order,reach)){scene.add(t.mesh);seen.push(t)};({at,pen,quad,disc,ribbon,fill,tiles}=coat())}
-  const look={1:[GRASS,0x6f9a4d],2:[COURT,0x9c7a5c],3:[PLAZA,0xd6b483],4:[ASPHALT,0x55555a],5:[WATER,0x3f8f9b],6:[PLAZA,0xb9aea0]}
-  for(const a of areas)if(a.q===q){pen(...look[a.kind]);fill(a.p,a.holes)}
+  const look={1:[GRASS,0x6f9a4d],2:[COURT,0x9c7a5c],3:[PLAZA,0xd6b483],4:[ASPHALT,0x55555a],6:[PLAZA,0xb9aea0]}
+  for(const a of areas)if(a.q===q&&a.kind!==5){pen(...look[a.kind]);fill(a.p)}
   // Paved aprons where workshops and car parks open.
   pen(ASPHALT,0x55555a);for(const b of q.buildings)if([looks.school,looks.garage,looks.market,looks.audi].includes(b.look))ribbon([...b.p,b.p[0]],b.look===looks.school||b.look===looks.audi?20:9)
   for(const s of stations)if(s.q===q)for(const p of s.aprons)fill(p)
