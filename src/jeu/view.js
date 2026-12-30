@@ -202,6 +202,8 @@ export function view(game){
     const emit=(x,y,z,size,color,rise,base=p.base)=>{if(puffs.length<88)puffs.push({x:x+(Math.random()-.5)*.5,y:y+base,z:z+(Math.random()-.5)*.5,size,color,rise,age:0})}
     spin+=dt
     if(car&&spin>.035){spin=0
+      // Spray, then bubbles.
+      if(car.sink)for(let i=car.sink<.4?3:1;i--;)emit(car.x+(Math.random()-.5)*4.5,.05,car.z+(Math.random()-.5)*4.5,car.sink<.4?.17:.12,0xf4fbfc,car.sink<.4?3.4:.4,0)
       if(Math.abs(car.drift)>.13&&speed>8)for(const s of [-1,1])emit(car.x-Math.sin(car.a)*1.7+Math.cos(car.a)*s,.2,car.z+Math.cos(car.a)*1.7+Math.sin(car.a)*s,.42,game.season===2?0xffffff:0xc9c4bd,.7)
       for(const c of [car,...game.cops])if(c.health<42&&c.style!==5)emit(c.x+Math.sin(c.a)*1.6,.95,c.z-Math.cos(c.a)*1.6,.36,c.health<=0?0x1c1b1c:0x6d6a68,1.9,c.base)
     }

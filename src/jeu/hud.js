@@ -15,7 +15,7 @@ const line=(ctx,p)=>{ctx.moveTo(p[0].x,p[0].z);for(let i=1;i<p.length;i++)ctx.li
 const TAU=Math.PI*2
 const ink={land:'#2b2826',park:'#3f5a3a',water:'#33626c',alley:'#4a4340',street:'#8f867b',main:'#c9bda9',house:'#38322f',route:'#ffc62e'}
 const green=areas.filter(a=>[1,5].includes(a.kind)).map(a=>({...a,box:box(a.p)}))
-const fill=(ctx,a)=>{ctx.beginPath();line(ctx,a.p);ctx.closePath();ctx.fillStyle=a.kind===5?ink.water:ink.park;ctx.fill()}
+const fill=(ctx,a)=>{ctx.beginPath();for(const p of [a.p,...a.holes]){line(ctx,p);ctx.closePath()}ctx.fillStyle=a.kind===5?ink.water:ink.park;ctx.fill('evenodd')}
 function pin(ctx,x,y,r,color,label){
   ctx.fillStyle=color;ctx.strokeStyle='#17140f';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();ctx.stroke()
   if(label){ctx.fillStyle='#17140f';ctx.font='700 '+r*1.35+'px "Barlow Condensed"';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y+r*.08)}

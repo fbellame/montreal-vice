@@ -53,7 +53,7 @@ const once=(key,list)=>{
 const shape=l=>l.slice(0,6).join()+l.length
 export const rails=once(shape,r=>r.rails).map(([l])=>unpack(l))
 export const tunnels=once(([,l])=>shape(l),r=>r.tunnels).map(([[n,l],,r])=>({name:r.names[n],p:unpack(l)}))
-export const areas=once(o=>shape(o[2]),r=>r.areas).map(([[kind,name,l],q,r])=>({q,kind,name:r.names[name],p:unpack(l)}))
+export const areas=once(o=>shape(o[2]),r=>r.areas).map(([[kind,name,l,holes=[]],q,r])=>({q,kind,name:r.names[name],p:unpack(l),holes:holes.map(unpack)})) // holes: islands
 export const paths=once(shape,r=>r.paths).map(([l,q])=>Object.assign(unpack(l),{q}))
 // Bike paths with their own line.
 export const cycle=once(o=>shape(o[2]),r=>r.cycle).map(([[bits,w,p],q])=>({q,two:!!(bits&1),crossing:!!(bits&2),marked:!!(bits&4),surface:bits&8?'gravel':bits&16?'paving':'asphalt',rev:!!(bits&32),verte:!!(bits&64),tunnel:!!(bits&128),width:w/10,p:unpack(p)}))

@@ -45,9 +45,9 @@ function coat(){
     }
     if(caps)disc(p.at(-1).x,p.at(-1).z,w/2)
   }
-  const fill=p=>{
-    const at=p.map(q=>v(q.x,q.z))
-    for(const [a,b,d] of T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(q.x,q.z)),[]))tri(at[a],at[b],at[d])
+  const fill=(p,holes=[])=>{
+    const flat=p=>p.map(q=>new T.Vector2(q.x,q.z)),at=[p,...holes].flat().map(q=>v(q.x,q.z))
+    for(const [a,b,d] of T.ShapeUtils.triangulateShape(flat(p),holes.map(flat)))tri(at[a],at[b],at[d])
   }
   const mesh=(order,{pos,col,kind,idx}=pots.get(''))=>{
     const g=new T.BufferGeometry()
@@ -118,7 +118,7 @@ export function* ground(q,scene){
   let {at,pen,quad,disc,ribbon,fill,tiles}=coat()
   const next=(order,reach)=>{for(const t of tiles(order,reach)){scene.add(t.mesh);seen.push(t)};({at,pen,quad,disc,ribbon,fill,tiles}=coat())}
   const look={1:[GRASS,0x6f9a4d],2:[COURT,0x9c7a5c],3:[PLAZA,0xd6b483],4:[ASPHALT,0x55555a],5:[WATER,0x3f8f9b],6:[PLAZA,0xb9aea0]}
-  for(const a of areas)if(a.q===q){pen(...look[a.kind]);fill(a.p)}
+  for(const a of areas)if(a.q===q){pen(...look[a.kind]);fill(a.p,a.holes)}
   // Paved aprons where workshops and car parks open.
   pen(ASPHALT,0x55555a);for(const b of q.buildings)if([looks.school,looks.garage,looks.market,looks.audi].includes(b.look))ribbon([...b.p,b.p[0]],b.look===looks.school||b.look===looks.audi?20:9)
   for(const s of stations)if(s.q===q)for(const p of s.aprons)fill(p)

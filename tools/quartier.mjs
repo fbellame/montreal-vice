@@ -76,6 +76,8 @@ function stitch(ways){
 const tag=(e,k)=>e.tags?.[k]
 const rings=e=>e.type==='way'?[e.geometry.map(pt)]
   :stitch(e.members.filter(m=>m.role!=='inner'&&m.geometry?.length).map(m=>m.geometry.map(pt)))
+// Islands: the inner rings of a water body.
+const islands=e=>e.type==='way'?[]:stitch(e.members.filter(m=>m.role==='inner'&&m.geometry?.length).map(m=>m.geometry.map(pt)))
 const middle=p=>{
   let half=0;for(let i=1;i<p.length;i++)half+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])
   half/=2
@@ -273,9 +275,11 @@ for(const e of world){
 
 // ——— Ground
 const areas=[],paths=[]
-const addArea=(kind,poly,name='')=>{
+const addArea=(kind,poly,name='',inner=[])=>{
   const p=ring(poly,.4);if(p.length<3||area(p)<20)return
-  const to=place(centre(p),p);if(to!==null)areas.push({kind,p,name,a:area(p),to})
+  const to=place(centre(p),p);if(to===null)return
+  const holes=inner.filter(h=>inside(...h[0],p)).map(h=>ring(h,.6)).filter(h=>h.length>2&&area(h)>60)
+  areas.push({kind,p,name,a:area(p),to,holes})
 }
 for(const e of world){
   // A waterway relation strings lines together: its water is mapped as areas elsewhere.
@@ -286,7 +290,7 @@ for(const e of world){
   if(!kind||tag(e,'building')||tag(e,'parking')==='underground'||tag(e,'parking')==='multi-storey')continue
   for(const r of rings(e)){
     if(e.type==='way'&&Math.hypot(r[0][0]-r.at(-1)[0],r[0][1]-r.at(-1)[1])>1)continue
-    addArea(kind,r,l==='park'?tag(e,'name'):'')
+    addArea(kind,r,l==='park'?tag(e,'name'):'',kind===5?islands(e):[])
   }
 }
 for(const e of world){
@@ -379,7 +383,7 @@ for(const part of parts){
   files.rues[part]={
     roads:R.map(r=>[...r.ends.map(n=>index.get(n)),r.cls,r.one,dm(r.width),word(r.name),flat(r.line),...r.sides.some(Boolean)||r.shared?[r.sides,Number(r.shared)]:[]]),
     ids:steps(ids),nodes:flat(ids.map(n=>spot.get(n))),
-    areas:own(areas).map(a=>[a.kind,word(a.name),flat(a.p)]),paths:own(paths).map(o=>flat(o.p)),
+    areas:own(areas).map(a=>[a.kind,word(a.name),flat(a.p),...a.holes.length?[a.holes.map(flat)]:[]]),paths:own(paths).map(o=>flat(o.p)),
     cycle:own(cycle).map(o=>[o.bits,dm(o.width),flat(o.p)]),rails:own(rails).map(o=>flat(simplify(o.p,.08))),
     tunnels:own(tunnels).map(o=>[word(tag(o.e,'name')||''),flat(o.p)]),
     signals:own(signals).map(o=>o.r),bixi:own(bixi).map(o=>o.r),bus:own(bus).map(o=>o.r),names:words

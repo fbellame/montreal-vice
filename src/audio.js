@@ -93,9 +93,9 @@ export function fx(kind){
     note.wave.stop(t+.27)
     return
   }
-  const notes={note1:[261.63],note2:[329.63],note3:[392],note4:[523.25],gate:[493,740],win:[392,493,587,784],alert:[294,220],metro:[349.2,466.2,698.5],ok:[659,880],smash:[128,75],crash:[78,39],chip:[826],spin:[293,367,441,514]}[kind]
+  const notes={note1:[261.63],note2:[329.63],note3:[392],note4:[523.25],gate:[493,740],win:[392,493,587,784],alert:[294,220],metro:[349.2,466.2,698.5],ok:[659,880],smash:[128,75],splash:[96,52],crash:[78,39],chip:[826],spin:[293,367,441,514]}[kind]
   if(!notes)return
-  const impact=kind==='smash'||kind==='crash'
+  const impact=kind==='smash'||kind==='splash'||kind==='crash'
   notes.forEach((f,i)=>{
     let t=ctx.currentTime+i*.085
     const v=voice(impact?'sawtooth':'sine',f,0)

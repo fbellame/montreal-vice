@@ -6,6 +6,7 @@ import {forecourt} from './gas.js'
 import {Metro,entrances} from './metro.js'
 import {stride,usable,onStreet} from './sidewalks.js'
 import {trim} from './cycling.js'
+import {wet} from './eau.js'
 import {Jobs,missions,start,treasures,short} from './missions.js'
 import {attach,spaces,noParking} from './api.js'
 import {guard} from './packs.js'
@@ -71,7 +72,7 @@ export class Game{
     const near=nearestRoad(place,r=>r.cls<5&&r.length>26)
     const {road}=near,s=clamp(near.s,12,road.length-12),dir=road.one||near.s<road.length/2?1:-1
     const q=along(road,dir>0?s:road.length-s,dir,road.one?0:road.width/4)
-    Object.assign(this.first,{x:q.x,z:q.z,a:q.a,base:roadLevel(road,q.x,q.z),speed:0,drift:0,vx:0,vz:0,health:100})
+    Object.assign(this.first,{x:q.x,z:q.z,a:q.a,base:roadLevel(road,q.x,q.z),speed:0,drift:0,vx:0,vz:0,sink:0,health:100})
     this.car=null;this.metro=null;this.place=null;this.walker.base=0;this.enter(this.first,true)
     this.fall=0;this.health=Math.max(60,this.health);this.stance='stand';this.height=this.lift=0
     this.traffic=[];this.peds=[];this.timers.near=0
@@ -115,7 +116,7 @@ export class Game{
   get nearest(){
     let best=null,d=4.2
     for(const c of this.cars){
-      if(c===this.car||c.dead||apart(c,this.walker))continue
+      if(c===this.car||c.dead||c.sink||apart(c,this.walker))continue
       const reach=Math.max(0,dist(c,this.walker)-(c.style===4?3.4:0))
       if(reach<d){d=reach;best=c}
     }
@@ -123,7 +124,7 @@ export class Game{
     return best
   }
   get action(){
-    if(this.chat||this.fall>0||this.jobs.hold>0)return null
+    if(this.car?.sink||this.chat||this.fall>0||this.jobs.hold>0)return null
     const p=this.player
     if(this.metro){const w=this.metro.way;return w?{label:w.leave,type:'metro',way:w}:null}
     if(!this.car&&!apart(p,{base:0})){
@@ -224,7 +225,7 @@ export class Game{
   }
   // Out of the car, at any speed: it brakes first. The gas changes one's mind.
   getOut(){
-    if(!this.car||this.chat||this.fall>0||this.jobs.hold>0)return
+    if(!this.car||this.car.sink||this.chat||this.fall>0||this.jobs.hold>0)return
     if(Math.abs(this.car.speed)<3)this.leave();else this.halting=true
   }
   leave(){
@@ -232,7 +233,7 @@ export class Game{
     const c=this.car,cs=Math.cos(c.a),sn=Math.sin(c.a),side=c.style===5?1:2.05
     const spots=[[-side,0],[side,0],[-side,2],[side,2],[0,specs[c.style].half+1],[0,-specs[c.style].half-1]]
       .map(([s,e])=>({x:c.x+s*cs-e*sn,z:c.z+s*sn+e*cs}))
-    const spot=spots.find(o=>!pushDisc(o.x,o.z,.4,c.base)&&!indoors(o.x,o.z))
+    const spot=spots.find(o=>!pushDisc(o.x,o.z,.4,c.base)&&!indoors(o.x,o.z)&&!wet(o.x,o.z))
     if(!spot){this.message('Pas de place pour descendre','warn');return}
     c.speed=0;c.drift=0
     Object.assign(this.walker,spot,{a:c.a,speed:0,drift:0,base:c.base});this.car=null
@@ -243,7 +244,7 @@ export class Game{
     const s=clamp(q.s+(this.car?0:7),7,q.road.length-7),pose=along(q.road,s,1,q.road.one?0:q.road.width/4)
     const c=this.first
     if(!this.loose.includes(c))this.loose.push(c)
-    Object.assign(c,{x:pose.x,z:pose.z,a:pose.a,base:roadLevel(q.road,pose.x,pose.z),speed:0,drift:0,vx:0,vz:0,spin:0,dead:false,health:Math.max(70,c.health)})
+    Object.assign(c,{x:pose.x,z:pose.z,a:pose.a,base:roadLevel(q.road,pose.x,pose.z),speed:0,drift:0,vx:0,vz:0,spin:0,sink:0,dead:false,health:Math.max(70,c.health)})
     return c
   }
   reset(){
@@ -253,10 +254,11 @@ export class Game{
       if(this.heat){this.message('Pas pendant une poursuite','warn');return}
       this.summon();this.message('Ta Vortex est livrée');return
     }
-    const c=this.car,q=nearestRoad(c,r=>r.cls<5&&r.length>14&&fits(r,c))
+    const c=this.car;if(c.sink)c.base=0
+    const q=nearestRoad(c,r=>r.cls<5&&r.length>14&&fits(r,c))
     const flip=Math.abs(delta(q.a,c.a))>Math.PI/2&&!q.road.one,dir=flip?-1:1
     const s=clamp(q.s,6,q.road.length-6),pose=along(q.road,flip?q.road.length-s:s,dir,q.road.one?0:q.road.width/4)
-    Object.assign(c,{x:pose.x,z:pose.z,a:pose.a,base:roadLevel(q.road,pose.x,pose.z),speed:0,drift:0,vx:0,vz:0,spin:0})
+    Object.assign(c,{x:pose.x,z:pose.z,a:pose.a,base:roadLevel(q.road,pose.x,pose.z),speed:0,drift:0,vx:0,vz:0,spin:0,sink:0})
     if(c.dead){c.dead=false;c.health=45;this.cash=Math.max(0,this.cash-120);this.message('Remorquage et réparation   −120 $','warn')}
   }
   jump(){if(!this.car&&!this.sheltered&&!this.airborne&&!this.fall){this.stance='stand';this.lift=7.4}}
@@ -329,6 +331,7 @@ export class Game{
       if(c.health<=0&&!c.dead){c.dead=true;c.siren=false;c.speed=0;this.event('','smash')}
       if(c.dead){if((c.wreck=(c.wreck||0)+dt)>9){this.cops.splice(this.cops.indexOf(c),1);this.loose.push(c);c.cop=false}continue}
       if(c.stun>0){c.stun-=dt;c.speed*=Math.exp(-dt*2.4);this.roll(c,dt);continue}
+      if(c.sink){if(c.partner){this.remove(c.partner);c.partner=null}this.roll(c,dt);if(c.sink>3)this.cops.splice(this.cops.indexOf(c),1);continue}
       if(d>270){this.cops.splice(this.cops.indexOf(c),1);continue}
       const onFoot=!this.car
       if(onFoot&&d<17&&visible(c,p)){
@@ -383,13 +386,31 @@ export class Game{
 
   // ——— Movement and contact
   roll(c,dt){
+    if(c.sink)return this.founder(c,dt)
     const ox=c.x,oz=c.z
     c.x+=Math.sin(c.a-c.drift)*c.speed*dt+c.vx*dt;c.z-=Math.cos(c.a-c.drift)*c.speed*dt-c.vz*dt
     const k=Math.exp(-dt*2.6);c.vx*=k;c.vz*=k;c.a+=c.spin*dt;c.spin*=k
     const impact=this.settle(c)
     c.base=level(c.x,c.z,c.base)
     c.moved=Math.hypot(c.x-ox,c.z-oz)/dt
+    if(Math.abs(c.base)<1&&wet(c.x,c.z)){c.sink=.001;this.event('','splash');if(c===this.car){this.shake=.7;this.message('Plouf !','alert')}}
     return impact
+  }
+  // Nobody here walks, or drives, on water: it floats a moment, then goes down.
+  founder(c,dt){
+    c.sink+=dt
+    const k=Math.exp(-dt*2.2);c.speed*=k;c.vx*=k;c.vz*=k;c.drift=0
+    c.x+=(Math.sin(c.a)*c.speed+c.vx)*dt;c.z+=(c.vz-Math.cos(c.a)*c.speed)*dt
+    this.settle(c)
+    c.base=-Math.min(2.4,.3+c.sink**2*.4);c.moved=0
+    if(c===this.car&&c.sink>2.6)this.fish()
+    return 0
+  }
+  // The tow truck brings the car back to the closest street, for a price.
+  fish(){
+    const c=this.car,bill=c.dead?0:Math.min(this.cash,120)
+    this.cash-=bill;c.health=Math.max(45,c.health-30);this.reset()
+    this.message('Repêché du fond de l’eau'+(bill?'   −'+bill+' $':''),'warn')
   }
   // Push a vehicle out of walls and posts; returns the speed lost head-on.
   settle(c){
@@ -437,6 +458,7 @@ export class Game{
   }
   drive(dt,k){
     const c=this.car,spec=specs[c.style],v=Math.abs(c.speed),bike=c.style===5
+    if(c.sink){this.nitro=false;this.halting=false;this.roll(c,dt);return}
     if(this.halting){
       if(k.up)this.halting=false
       else if(v<1.5){this.leave();if(!this.car)return}
@@ -505,9 +527,11 @@ export class Game{
     if(Math.abs(p.speed)<.05)p.speed=0
     p.a+=go?delta(go.a,p.a)*(1-Math.exp(-dt*13)):steer*dt*(this.sheltered?2:2.7)
     if(this.metro){this.metro.step(dt,p);return}
+    const ox=p.x,oz=p.z
     p.x+=Math.sin(p.a)*p.speed*dt;p.z-=Math.cos(p.a)*p.speed*dt
     if(this.place){guard(this.place.pack,this.place.push,p);return}
     const wall=pushDisc(p.x,p.z,.36,p.base);if(wall){p.x+=wall.x;p.z+=wall.z}
+    if(this.ashore(p,ox,oz)&&!(this.clock<this.told)){this.told=this.clock+6;this.message('L’eau est ben trop frette','warn')}
     p.base=level(p.x,p.z,p.base)
     for(const c of [...this.traffic,...this.parked,...this.loose,...this.cops,...this.jobs.rivals]){
       if(Math.abs(c.x-p.x)>7||Math.abs(c.z-p.z)>7||c.style===5||this.height>1.3||apart(c,p))continue
@@ -523,6 +547,13 @@ export class Game{
       this.lift-=19*dt;this.height+=this.lift*dt
       if(this.height<=0){this.height=0;this.lift=0;this.landing=.2}
     }
+  }
+
+  // On foot one stops at the shore, or follows it. True when the water was in the way.
+  ashore(o,x,z){
+    if(Math.abs(o.base||0)>1||!wet(o.x,o.z)||wet(x,z))return false
+    if(!wet(o.x,z))o.z=z;else if(!wet(x,o.z))o.x=x;else{o.x=x;o.z=z}
+    return true
   }
 
   // ——— Population around the player
@@ -642,13 +673,14 @@ export class Game{
     }
     if(n.pause>0){n.pause-=dt;n.still=true;return}
     n.still=false
-    const p=this.player
+    const p=this.player,ox=n.x,oz=n.z
     if(n.officer){
       const d=dist(n,p)
       n.a=bearing(n,p);if(d<1.3){n.still=true;return}
       n.x+=Math.sin(n.a)*7.1*dt;n.z-=Math.cos(n.a)*7.1*dt;n.phase+=dt*13
     }else stride(this,n,dt)
     const q=pushDisc(n.x,n.z,.3,n.base);if(q){n.x+=q.x;n.z+=q.z}
+    if(n.officer)this.ashore(n,ox,oz)
     n.base=level(n.x,n.z,n.base)
   }
   refresh(){
@@ -667,7 +699,7 @@ export class Game{
     }
     this.docks=[]
     for(const b of bixi)if(Math.hypot(b.x-p.x,b.z-p.z)<120){b.bikes??=dock(b);this.docks.push(...b.bikes)}
-    this.loose=this.loose.filter(c=>c===this.car||c===this.first||dist(c,p)<230)
+    this.loose=this.loose.filter(c=>c===this.car||c===this.first&&!(c.sink>3)||dist(c,p)<230)
   }
   placeCones(p,n){
     const r=nearestRoad(p,r=>r.cls<5&&r.length>40),list=[]
@@ -740,7 +772,8 @@ export class Game{
     const p=this.player
     for(const c of this.traffic)this.steer(c,dt)
     this.traffic=this.traffic.filter(c=>!c.gone&&dist(c,p)<290)
-    for(const c of this.loose)if(c!==this.car&&(Math.abs(c.vx)+Math.abs(c.vz)>.1||Math.abs(c.spin)>.02||Math.abs(c.speed)>.05)){c.speed*=Math.exp(-dt*2);this.roll(c,dt)}
+    for(const c of this.loose)if(c!==this.car&&(Math.abs(c.vx)+Math.abs(c.vz)>.1||Math.abs(c.spin)>.02||Math.abs(c.speed)>.05||c.sink)){c.speed*=Math.exp(-dt*2);this.roll(c,dt)}
+    if(this.loose.some(c=>c!==this.car&&c.sink>3))this.loose=this.loose.filter(c=>c===this.car||!(c.sink>3))
     for(const n of this.peds)this.stroll(n,dt)
     this.peds=this.peds.filter(n=>n.officer?this.cops.includes(n.officer):dist(n,p)<125)
     if(this.heat)this.police(dt)
