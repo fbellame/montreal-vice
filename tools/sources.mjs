@@ -60,6 +60,23 @@ export async function osm(tileWanted,[south,west,north,east],date){
   return [...found.values()].sort((a,b)=>a.type<b.type?-1:a.type>b.type?1:a.id-b.id)
 }
 
+// Metro tracks, stops and entrances of the whole island, in one request.
+export async function subway(date){
+  const file=new URL('metro-'+date.slice(0,10)+'.json',CACHE)
+  if(!existsSync(file)){
+    const at='(45.44,-73.69,45.59,-73.53)',data='[out:json][timeout:90][date:"'+date+'"];('+['way[railway=subway]','node[railway=subway_entrance]','nwr[station=subway]','node[railway=stop]'].map(q=>q+at+';').join('')+');out body geom;'
+    for(let tries=0;;tries++){
+      try{
+        const r=await fetch('https://'+SERVERS[tries%SERVERS.length]+'/api/interpreter',{method:'POST',headers:{...AGENT,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({data}),signal:AbortSignal.timeout(100000)}),text=await r.text()
+        const answer=r.ok&&text.startsWith('{')?JSON.parse(text):null;if(!answer||answer.remark||!answer.elements.length)throw Error(answer?.remark||r.status)
+        mkdirSync(CACHE,{recursive:true});writeFileSync(file,text);break
+      }catch(e){if(tries===8)throw e}
+      await pause(1500*(tries+1))
+    }
+  }
+  return JSON.parse(readFileSync(file)).elements
+}
+
 // From the province's own grid (NAD83, MTM zone 8), in metres, to degrees.
 export function degrees(x,y){
   const a=6378137,f=1/298.257222101,e=f*(2-f),p=e/(1-e),q=(1-Math.sqrt(1-e))/(1+Math.sqrt(1-e))

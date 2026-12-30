@@ -1,6 +1,6 @@
 // Ground plan of the real borough, shared by the simulation and the renderer.
 // Units are metres. +x is Montréal east, −z Montréal north. Heading 0 faces north.
-import {ville,sources} from '#quartiers'
+import {ville,sources,souterrain} from '#quartiers'
 import {retouches} from './packs.js'
 import {relief} from './relief.js'
 
@@ -22,7 +22,7 @@ const project=([lat,lon])=>{
   return {x:e*Math.cos(TURN)-n*Math.sin(TURN),z:-(e*Math.sin(TURN)+n*Math.cos(TURN))}
 }
 export const cross=project(ville.croix),monument=project(ville.monument)
-export const metro=ville.metro.map(([x,z,name])=>({x,z,name}))
+export const metro=[...ville.metro.map(([x,z,name])=>({x,z,name})),...souterrain.stations.filter(s=>s.portes.length).map(({nom,o:[x,z]})=>({x,z,name:nom}))]
 
 // ——— Districts. Streets and ground are known for the whole city from the
 // start; buildings and trees come and go with the player (see the end of the file).

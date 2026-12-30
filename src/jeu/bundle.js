@@ -2,11 +2,12 @@
 // part of the city. Streets come with the game, the rest when one gets close.
 import ville from '../../ville/ville.json'
 import horizon from '../../ville/horizon.json'
+import souterrain from '../../ville/metro.json'
 const fiches=import.meta.glob('../../quartiers/*/pack.json',{eager:true,import:'default'})
 const rues=import.meta.glob('../../quartiers/*/rues.json',{eager:true,import:'default'})
 const retouches=import.meta.glob('../../quartiers/*/retouches.json',{eager:true,import:'default'})
 const decors=import.meta.glob('../../quartiers/*/decor.json',{eager:true,query:'?url',import:'default'})
-export {ville,horizon}
+export {ville,horizon,souterrain}
 export const sources=Object.keys(rues).sort().map(path=>{
   const at=file=>path.replace('rues.json',file),pack=fiches[at('pack.json')]
   return {pack,rues:rues[path],retouches:retouches[at('retouches.json')]||{},async decor(){

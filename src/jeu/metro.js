@@ -3,6 +3,8 @@
 // OpenStreetMap; the rooms in between are laid out by hand to join them.
 // Same metres as the city: −z is Montréal north, +x east.
 import {clamp,generator,post,indoors,nearestRoad,quartierAt,onArrival,beyond,LIMIT} from './city.js'
+import {souterrain} from '#quartiers'
+import {lay,join} from './metro-plan.js'
 
 export const HALL=-5.6,DECK=-12,BED=-13.1,TOP=-2.2,LOW=-7.4 // floors, track bed, high and low ceilings
 export const EDGE=2.92,BACK=7.2,LANE=5,RUN=11.4,SIDE=1.55 // half widths: platform edge, wall, stairs, tracks
@@ -16,20 +18,22 @@ const R=.3
 // its trains turn round out of sight.
 export const lines=[
   {id:'orange',name:'Ligne orange',color:'#f0852d',ink:'#15171a',ends:{1:'Montmorency','-1':'Côte-Vertu'},dy:0,cars:9,headway:62,
-    way:[[-214.6,2613],[-38.8,2607.2],[-14.3,2606.1],[14,2601.4],[41.1,2585.2],[56.8,2566.4],[65.9,2544.5],[68.7,2524.1],[67.7,2494.2],[71.6,2160],[72.6,2070],[72.6,1850],[62.8,1530],[62.8,1330],[64.2,1258],[76,1134],[88.1,235],[87.9,190],[87.9,-10],[85.8,-158],[85.7,-267],[86.3,-302],[88.5,-317],[95.7,-340],[102.7,-356],[106.2,-371],[108.4,-388],[109.4,-404],
+    way:[[-38.8,2607.2],[-14.3,2606.1],[14,2601.4],[41.1,2585.2],[56.8,2566.4],[65.9,2544.5],[68.7,2524.1],[67.7,2494.2],[71.6,2160],[72.6,2070],[72.6,1850],[62.8,1530],[62.8,1330],[64.2,1258],[76,1134],[88.1,235],[87.9,190],[87.9,-10],[85.8,-158],[85.7,-267],[86.3,-302],[88.5,-317],[95.7,-340],[102.7,-356],[106.2,-371],[108.4,-388],[109.4,-404],
       [109.4,-616],[108.7,-726],[108.2,-852],[106,-1000],[101.9,-1044.5],[94.2,-1085.6],[86.2,-1118],[75.5,-1149],[69,-1174],[64.2,-1203],[60.1,-1236],[49.9,-1286],[48.4,-1296],[48.4,-1480],[51.6,-1980],[51.6,-2170],
       [50.2,-2400],[48.8,-2640],[42,-2720],[30,-2810],[30,-3000],[18,-3060],[-65,-3400]]},
   {id:'bleue',name:'Ligne bleue',color:'#2f86d6',ink:'#ffffff',ends:{1:'Saint-Michel','-1':'Snowdon'},dy:-6.4,cars:6,headway:70,
-    way:[[-3064.2,-1047.2],[-3013,-1058],[-2960,-1064],[-2690,-1066],[-2500,-1066],[-2470,-1072],[-2440,-1085],[-2395,-1113],[-2301,-1172.2],[-2187.7,-1245.7],[-2104.5,-1317.1],[-1997,-1432.9],[-1932,-1511.1],
+    way:[[-3013,-1058],[-2960,-1064],[-2690,-1066],[-2500,-1066],[-2470,-1072],[-2440,-1085],[-2395,-1113],[-2301,-1172.2],[-2187.7,-1245.7],[-2104.5,-1317.1],[-1997,-1432.9],[-1932,-1511.1],
       [-1880,-1565],[-1830,-1614],[-1804,-1645],[-1786,-1672],[-1774,-1700],[-1769,-1728],[-1769,-1910],[-1770.5,-1935],[-1826,-2380],[-1849,-2482],[-1849,-2694],[-1844.1,-2738.7],
       [-1825.9,-2794.1],[-1799,-2843.5],[-1765.2,-2887.8],[-1725,-2927],[-1683.2,-2960.8],[-1637.1,-2985.3],[-1602.3,-2995.9],[-1318,-3072],[-1100,-3072],[-1000,-3090],[-977.9,-3090.3],
       [-690,-3079],[-450,-3079],[-371.7,-3077.4],[-330.5,-3076.7],[-298,-3065.8],[-268.6,-3045],[-208.2,-2985],[-184.3,-2968.1],[-162.3,-2959.1],[-140.7,-2956],[-64,-2952.5],
       [146.5,-2952.5],[237.1,-2959.4],[295.8,-2969.1],[960,-2976],[1160,-2976],[1782,-2989.3]]},
   {id:'verte',name:'Ligne verte',color:'#1e9a4c',ink:'#ffffff',ends:{1:'Honoré-Beaugrand','-1':'Angrignon'},dy:-6.4,cars:9,headway:62,
-    way:[[-793.3,1931.8],[-722.1,1939.7],[-656.3,1957.6],[-561.7,1993.1],[-493.2,2010.7],[-250.1,2002.8],[-192.9,2002],[-70,1992],[160,1992],[212.8,1991.1],[385,1991.1],[635.5,1990.1],[932,1990.5]]},
+    way:[[-250.1,2002.8],[-192.9,2002],[-70,1992],[160,1992],[212.8,1991.1],[385,1991.1]]},
   {id:'jaune',name:'Ligne jaune',color:'#f2c52d',ink:'#15171a',ends:{1:'Berri-UQAM','-1':'Longueuil'},dy:-12.8,cars:9,headway:90,tail:1803,
     way:[[-41.6,2841.4],[-43.1,2777.9],[-45.8,2738.6],[-44.6,2705.5],[-40.9,2665.9],[-43.4,2602.3],[-45.4,2560.3],[-46.5,2449.5],[-47.2,2417.3],[-46.8,2341.7],[-46.8,1980],[-44,1803.4],[-44,1450]]}
 ]
+// Further out, the tracks come from the survey: tools/metro.mjs.
+for(const l of lines){const v=souterrain.voies[l.id];if(v)l.way=[...v.avant,...l.way,...v.apres]}
 const STEP=2
 for(const l of lines){
   // A point every two metres, then corners rounded over 24 m.
@@ -44,7 +48,7 @@ for(const l of lines){
     const last=l.track.at(-1);if(last)s+=Math.hypot(x-last.x,z-last.z)
     l.track.push({x,z,s})
   }
-  l.track.forEach((q,i)=>{const a=l.track[Math.max(0,i-1)],b=l.track[Math.min(l.track.length-1,i+1)];q.a=Math.atan2(b.x-a.x,a.z-b.z)})
+  l.track.forEach((q,i)=>{const a=l.track[Math.max(0,i-1)],b=l.track[Math.min(l.track.length-1,i+1)];q.a=Math.atan2(b.x-a.x,a.z-b.z);const was=l.track[i-1]?.a;if(was!==undefined)q.a+=Math.round((was-q.a)/(2*Math.PI))*2*Math.PI})
 }
 // Point at s metres along a line, w metres to the right.
 export function at(s,w=0,line=lines[0]){
@@ -62,6 +66,19 @@ const along=(line,p)=>{const q=line.track.reduce((a,b)=>Math.hypot(b.x-p.x,b.z-p
 // city metres; `c`, `z0` and halls follow the platforms, in the station's own
 // frame: −z is the way trains go, turned by the angle `a` about `o`.
 const EAST=Math.PI/2
+// The stations worked out from their survey.
+function surveyed(){
+  const all=souterrain.stations.map(s=>({s,line:lines.findIndex(l=>l.id===s.ligne)})),done=[]
+  for(const {s,line} of all){
+    const upper=done.find(o=>o.name===s.nom)
+    if(!upper){done.push({...lay(s,lines[line].dy),line,a:s.a,o:s.o});continue}
+    // Under another line, beside it: no door of its own.
+    const dx=s.o[0]-upper.o[0],dz=s.o[1]-upper.o[1],c=Math.cos(upper.a),n=Math.sin(upper.a),gap=dx*c+dz*n,shift=dz*c-dx*n,same=Math.cos(s.a-upper.a)>0?1:-1
+    const at=(join(upper,mm(gap))-shift)*same
+    done.push({...upper,line,a:s.a,o:s.o,halls:[[at-8,at+8,at>0?-1:1,true]],rooms:[],flights:[],doors:[],trim:0x2f86d6})
+  }
+  return done
+}
 const plan=[
   {name:'Sherbrooke',c:62.8,z0:1354,halls:[[1338,1354,1]],wall:0xd9b765,trim:0xd9702c,ceiling:0x6d5285,tile:0,
     rooms:[[34,1336,41.4,1351.4,0],[41.4,1336,52.2,1343.4,0],[36,1308,40.6,1336,0],[52.2,1344,55.6,1348.5,HALL],
@@ -149,18 +166,20 @@ const plan=[
   {name:'Berri-UQAM',line:2,a:EAST,o:[44,1992],c:0,z0:-76,halls:[[-92,-76,1,true],[76,92,-1,true]],wall:0x8a5a44,trim:0x1e9a4c,ceiling:0x86888c,tile:0,
     // From its southern platform to the hall of the Yellow line, deeper still.
     rooms:[[-16,1999.2,-12,2014,DECK-6.4],[-39.6,2010,-16,2014,DECK-6.4]],flights:[],doors:[]},
-  {name:'Berri-UQAM',line:3,c:-46.8,z0:2004,halls:[[2008,2024,1,true]],wall:0x8a5a44,trim:0xf2c52d,ceiling:0x86888c,tile:0,rooms:[],flights:[],doors:[]}
+  {name:'Berri-UQAM',line:3,c:-46.8,z0:2004,halls:[[2008,2024,1,true]],wall:0x8a5a44,trim:0xf2c52d,ceiling:0x86888c,tile:0,rooms:[],flights:[],doors:[]},
+  ...surveyed()
 ].filter((o,i,all)=>all.some(q=>q.name===o.name&&q.doors.some(d=>beyond(d[1],d[2])<=LIMIT))) // only what the installed districts let one reach
 export const LENGTH=152
 // The same box in another station's frame, heights included.
-const CITY={local:(x,z)=>({x,z}),world:(x,z)=>({x,z}),a:0,dy:0},mm=v=>Math.round(v*1000)/1000
+const CITY={local:(x,z)=>({x,z}),world:(x,z)=>({x,z}),a:0,dy:0}
+function mm(v){return Math.round(v*1000)/1000}
 export function turned(q,from,to){
   const go=(x,z)=>{const w=from.world(x,z);return to.local(w.x,w.z)},a=go(q.x0,q.z0),b=go(q.x1,q.z1),up=from.dy-to.dy
-  const axis=q.axis&&(from.a===to.a?q.axis:q.axis==='x'?'z':'x'),flip=axis&&a[axis]>b[axis]
+  const axis=q.axis&&(Math.abs(Math.sin(from.a-to.a))<.5?q.axis:q.axis==='x'?'z':'x'),flip=axis&&a[axis]>b[axis]
   return {...q,x0:mm(Math.min(a.x,b.x)),z0:mm(Math.min(a.z,b.z)),x1:mm(Math.max(a.x,b.x)),z1:mm(Math.max(a.z,b.z)),axis,y0:mm((flip?q.y1:q.y0)+up),y1:mm((flip?q.y0:q.y1)+up)}
 }
 export const stations=plan.map((o,id)=>{
-  const z1=o.z0+LENGTH,mid=(o.z0+z1)/2,line=lines[o.line||0],{dy}=line,a=o.a||0,[px,pz]=o.o||[0,0],cs=Math.round(Math.cos(a)),sn=Math.round(Math.sin(a))
+  const z1=o.z0+LENGTH,mid=(o.z0+z1)/2,line=lines[o.line||0],{dy}=line,a=o.a||0,[px,pz]=o.o||[0,0],even=v=>Math.abs(v-Math.round(v))<1e-9?Math.round(v):v,cs=even(Math.cos(a)),sn=even(Math.sin(a))
   const st={...o,id,z1,line,a,dy,px,pz,zones:[],solids:[],
     local:(x,z)=>({x:(x-px)*cs+(z-pz)*sn,z:(z-pz)*cs-(x-px)*sn}),world:(x,z)=>({x:px+x*cs-z*sn,z:pz+x*sn+z*cs}),
     halls:o.halls.map(([a,b,dir,plain])=>({z0:a,z1:b,dir,plain,foot:dir>0?b+RUN:a-RUN,gates:dir>0?b-4:a+4}))}
@@ -168,7 +187,7 @@ export const stations=plan.map((o,id)=>{
   // Distance along the line of a point of the platforms, and back.
   s.sAt=z=>s.s+mid-z;s.zAt=d=>mid-(d-s.s)
   const zone=(kind,x0,z0,x1,z1,y0,y1=y0,axis='')=>{s.zones.push({kind,x0,z0,x1,z1,y0,y1,axis,h:kind==='hall'?TOP-HALL:2.9});return s.zones.at(-1)}
-  const own=q=>turned({y1:q.y0,axis:'',...q},CITY,s)
+  const own=q=>o.own?{y1:q.y0,axis:'',...q}:turned({y1:q.y0,axis:'',...q},CITY,s)
   for(const [x0,z0,x1,z1,y0] of o.rooms){const q=own({x0,z0,x1,z1,y0});zone('room',q.x0,q.z0,q.x1,q.z1,q.y0)}
   for(const [x0,z0,x1,z1,axis,y0,y1] of o.flights){const q=own({x0,z0,x1,z1,axis,y0,y1});zone('flight',q.x0,q.z0,q.x1,q.z1,q.y0,q.y1,q.axis)}
   for(const h of s.halls){
@@ -203,7 +222,8 @@ export const stations=plan.map((o,id)=>{
 for(const s of stations)s.parts=[s,...stations.filter(o=>o!==s&&o.name===s.name)]
 export const entrances=stations.flatMap(st=>st.doors.map(([name,x,z,nx,nz,room,side,t])=>{
   const [x0,z0,x1,z1]=st.rooms[room],q={x0,z0,x1,z1},l=Math.hypot(nx,nz);nx/=l;nz/=l
-  const [dx,dz,ix,iz]={n:[t,q.z0,0,1],s:[t,q.z1,0,-1],w:[q.x0,t,1,0],e:[q.x1,t,-1,0]}[side]
+  let [dx,dz,ix,iz]={n:[t,q.z0,0,1],s:[t,q.z1,0,-1],w:[q.x0,t,1,0],e:[q.x1,t,-1,0]}[side]
+  if(st.own){const p=st.world(dx,dz),i=st.world(dx+ix,dz+iz);dx=p.x;dz=p.z;ix=i.x-p.x;iz=i.z-p.z}
   return {st,name,x,z,nx,nz,out:{x:x+nx*1.05,z:z+nz*1.05,a:Math.atan2(nx,-nz)},door:{x:dx,z:dz,ix,iz},in:{x:dx+ix*.9,z:dz+iz*.9,a:Math.atan2(ix,-iz)},enter:'Entrer au métro '+st.name,leave:'Sortir · '+name}
 }))
 // A sign post by every door, on whichever side leaves the way clear.
@@ -292,7 +312,8 @@ export class Metro{
   get people(){
     const p=this.game.walker,near=[],see=(n,q,a,base)=>{if(Math.hypot(q.x-p.x,q.z-p.z)<190)near.push(Object.assign(n,{x:q.x,z:q.z,a,base}))}
     for(const n of this.crowd)if(n.state!=='gone')see(n,n.st.world(n.u,n.v),n.turn+n.st.a,n.base)
-    for(const n of this.riders){const t=this.trains[n.train],q=at(t.s+n.u,t.dir*SIDE+n.w,t.line);see(n,q,q.a+n.turn,DECK+t.line.dy)}
+    const close=this.trains.map(t=>{const q=at(t.s,0,t.line);return Math.hypot(q.x-p.x,q.z-p.z)<290})
+    for(const n of this.riders){if(!close[n.train])continue;const t=this.trains[n.train],q=at(t.s+n.u,t.dir*SIDE+n.w,t.line);see(n,q,q.a+n.turn,DECK+t.line.dy)}
     return near.sort((a,b)=>Math.abs(a.base-p.base)-Math.abs(b.base-p.base)) // one's own level first
   }
   // The part of the station whose platforms one stands on, if any.
