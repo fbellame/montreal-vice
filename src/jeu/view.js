@@ -19,6 +19,7 @@ import {sky} from './sky.js'
 import {env} from './materials.js'
 import {furnishScene} from './api-view.js'
 import {gpsView} from './gps-view.js'
+import {castView} from './cast-view.js'
 
 const FAR=950,DETAIL=165,FURNITURE=430
 // Distance to the first bus on the way to the camera: it is tall enough to swallow it.
@@ -108,9 +109,9 @@ export function view(game){
   const gate=new T.Group(),beamGeo=new T.CylinderGeometry(1,1,1,40,1,true),beam=(color,power)=>new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:{c:{value:new T.Color(color)},p:{value:power}},vertexShader:'varying float v;void main(){v=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying float v;uniform vec3 c;uniform float p;void main(){gl_FragColor=vec4(c,pow(1.-v,2.)*p);}'})
   const ringGeo=new T.RingGeometry(.94,1,56).rotateX(-Math.PI/2)
   const marker=(color,r,h)=>{const g=new T.Group(),w=new T.Mesh(beamGeo,beam(color,.8)),o=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color,side:T.DoubleSide}));w.scale.set(r,h,r);w.position.y=h/2;o.scale.setScalar(r);o.position.y=.06;g.add(w,o);scene.add(g);return g}
-  const target=marker(0xffc62e,6,3.4),house=marker(0x4fe0b0,3.4,2.6),people=[],person=i=>people[i]??=marker(0xff5a3c,3.4,3)
+  const target=marker(0xffc62e,6,3.4),house=marker(0x4fe0b0,3.4,2.6)
   const pointer=new T.Group();{const m=new T.Mesh(new T.ConeGeometry(.85,1.5,4),new T.MeshBasicMaterial({color:0xffc62e}));m.rotation.x=Math.PI;pointer.add(m);scene.add(pointer)}
-  const arrows=gpsView(scene)
+  const arrows=gpsView(scene),cast=castView(scene)
   const orange=mergeCone(),cones=new Swarm(scene,orange,new T.MeshLambertMaterial({vertexColors:true}),260)
   const bagelGeo=new T.TorusGeometry(.17,.085,8,16),bagels=new Swarm(scene,bagelGeo,new T.MeshLambertMaterial(),40)
   const gold=new Swarm(scene,new T.TorusGeometry(.52,.24,10,22),new T.MeshPhongMaterial({color:0xffc436,emissive:0x7a4a00,shininess:90}),30)
@@ -157,27 +158,25 @@ export function view(game){
     }
     if(cam.near!==(inside?.05:.25))cam.near=inside?.05:.25
     const fov=inside?cam.aspect<.85?82:68:(game.nitro?74:60)+Math.min(9,speed*.16);cam.fov+=(fov-cam.fov)*(1-Math.exp(-dt*4))
-    cam.updateProjectionMatrix();cam.updateMatrixWorld()
+    const filmed=cast.film(game,cam,dt)
+    if(!filmed){cam.updateProjectionMatrix();cam.updateMatrixWorld()}
 
     light(cam,game,p);for(const D of districts.values())D.live(game,p,dt);corners(p,t);poolMaterial.opacity=env.night.value*.5
     if(car){car.pitch=(car.pitch||0)+((clamp((car.speed-(car.was??car.speed))/Math.max(dt,.004),-30,20)*.0022)-(car.pitch||0))*.12;car.was=car.speed;const l=clamp(delta(car.a,car.wasA??car.a)/Math.max(dt,.004)*.16,-.45,.45);car.lean=(car.lean||0)+(l-(car.lean||0))*.15;car.wasA=car.a}
     cars.draw(game,p,260)
-    me.visible=(foot||bike)&&!inside
+    me.visible=(foot||bike)&&!inside&&!(filmed&&dist(p,cam.position)<1.8)
     if(me.visible){
       Object.assign(pose,{airborne:game.airborne,stance:bike?'crouch':game.stance,landing:game.landing,height:bike?.42:game.height});pose.game.clock=t
       const w=game.walker
       me.pose(bike?{x:car.x-Math.sin(car.a)*.18,z:car.z+Math.cos(car.a)*.18,a:car.a,speed:car.speed*.55}:w,pose,dt,foot&&game.fall>0?.16:.03)
       me.position.y+=p.base;me.rotation.order='YXZ';me.rotation.x+=((foot&&game.fall>0?1.45:0)-me.rotation.x)*Math.min(1,dt*12)
     }
-    arrows(game,t)
+    arrows(game,t);cast.people(game,t,dt)
     const goal=game.target
     target.visible=!!goal&&!goal.hits&&(game.jobs.active||game.jobs.taxi||!!game.destination)&&dist(goal,p)<500
     pointer.visible=!!goal&&dist(goal,p)<420&&(game.jobs.active||game.jobs.taxi||!!game.destination)
     if(goal){const cones=game.jobs.current?.type==='cones';if(cones)target.visible=false;target.position.set(goal.x,level(goal.x,goal.z),goal.z);pointer.position.set(goal.x,(cones?2.2:goal.line?3.6:5)+Math.sin(t*3.6)*.22,goal.z);pointer.rotation.y=t*1.8;pointer.scale.setScalar(clamp(dist(goal,p)/45,.6,2.2)*(cones?.6:1))}
     house.visible=!inside&&!game.jobs.active&&dist(game.home,p)<240;house.position.set(game.home.x,0,game.home.z)
-    const near=inside||game.jobs.active||game.jobs.taxi?[]:game.jobs.available.filter(m=>dist(m.place,p)<260)
-    near.forEach((m,i)=>person(i).position.set(m.place.x,0,m.place.z));people.forEach((g,i)=>g.visible=i<near.length)
-
     const M=new T.Object3D()
     for(const c of game.cones){if(Math.abs(c.x-p.x)>170||Math.abs(c.z-p.z)>170||c.hit&&t-c.hit>9)continue;M.position.set(c.x,c.y+(c.hit&&!c.y?.12:0),c.z);M.rotation.set(c.hit?Math.min(1.6,c.roll):0,0,c.hit?c.roll*.4:0);M.updateMatrix();cones.put(M.matrix)}
     cones.flush()
@@ -198,6 +197,8 @@ export function view(game){
     flakes.visible=env.snow.value>.02;flakes.material.uniforms.eye.value.copy(cam.position);flakes.material.uniforms.dry.value.set(...(game.place?.dry||[0,0,0,0]))
     headlight.intensity=car&&!bike&&!car.dead?env.night.value*85:0
     if(car){headlight.position.set(car.x+Math.sin(car.a)*2.2,1.1+car.base,car.z-Math.cos(car.a)*2.2);const hx=car.x+Math.sin(car.a)*22,hz=car.z-Math.cos(car.a)*22;headlight.target.position.set(hx,.1+level(hx,hz,car.base),hz)}
+    // At night a light falls on whoever is talking.
+    if(filmed){const c=game.chat,x=c.at.x+Math.sin(c.angle+.7)*4,z=c.at.z-Math.cos(c.angle+.7)*4;headlight.intensity=4+env.night.value*4;headlight.position.set(x,2.9,z);headlight.target.position.set(c.at.x,1.4,c.at.z)}
     renderer.render(scene,cam)
     pace(dt);return heading
   }

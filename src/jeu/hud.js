@@ -1,3 +1,4 @@
+import {spot} from './cast.js'
 import {rails,cycle,along,areas,roads,roadsNear,buildings,box,quartiers,limits,metro,beyond} from './city.js'
 import {entrances,track as orange} from './metro.js'
 import {stations as gas} from './gas.js'
@@ -154,22 +155,29 @@ export function update(g){
   text('speed',Math.round(Math.abs(p.speed)*3.6));el('boost').firstElementChild.style.transform='scaleX('+g.boost+')'
   if(g.car){el('engine').firstElementChild.style.transform='scaleX('+Math.max(0,g.car.health/100)+')';el('engine').classList.toggle('low',g.car.health<35);text('model',specs[g.car.style].name)}
   const contact=j.contact
-  text('kind',j.active?'Mission · '+j.active.contact:j.taxi?'Taxi · course '+(j.fares+1):g.destination?.mission?'GPS · Mission':g.destination?'GPS':contact?'Prochain contact':'La ville est à toi')
-  text('objective',j.active?j.active.name:j.taxi?(j.taxi.rider?'Course à '+j.taxi.pay+' $':'Client en attente'):g.destination?.mission?g.destination.mission.contact+' · '+g.destination.mission.name:g.destination?g.destination.name||'Ruelle':contact?contact.contact+' · '+contact.name:treasures.length-g.found.size+' bagels dorés à trouver')
+  document.body.classList.toggle('filmed',!!g.chat)
+  text('kind',j.active?j.active.name:j.taxi?'Taxi · course '+(j.fares+1):g.destination?'GPS':contact?'Quelqu’un te cherche':'La ville est à toi')
+  text('objective',j.active?j.text:j.taxi?(j.taxi.rider?'Course à '+j.taxi.pay+' $':'Client en attente'):g.destination?.mission?g.destination.mission.contact:g.destination?g.destination.name||'Ruelle':contact?contact.contact:treasures.length-g.found.size+' bagels dorés à trouver')
   const goal=g.target,far=goal?dist(p,goal):0
   const away=metres(leg??far),there=g.destination?.mission&&far<15
-  text('detail',j.active&&j.current?.foot&&g.car&&far<30?'Arrête-toi et descends avec E : la suite se fait à pied':j.text?j.text+(goal?' · '+away:''):(goal?there?g.heat?'Sème la police avant de lui parler':'Arrête-toi et appuie sur E':away+(g.destination?.mission?' · '+goal.name:contact&&!g.destination?' · '+contact.place.name+' · G : m’y guider':''):'Explore les ruelles'))
+  text('detail',j.active&&j.current?.foot&&g.car&&far<30?'Arrête-toi et descends avec E : la suite se fait à pied':j.active?(goal?away:''):j.text?j.text+(goal?' · '+away:''):(goal?there?g.heat?'Sème la police avant de lui parler':'Arrête-toi et appuie sur E':away+(g.destination?.mission?' · '+goal.name:contact&&!g.destination?' · '+contact.place.name+' · G : m’y guider':''):'Explore les ruelles'))
   const left=j.taxi?.rider?j.taxi.time:j.time;text('clock',left>0?Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'):'');el('clock').classList.toggle('low',left<15)
   directions(g)
-  const a=g.action;show('prompt',a&&!a.quiet);if(a)el('prompt').lastElementChild.textContent=a.label
+  const a=g.action,over=j.result&&g.clock<j.resultUntil&&!j.active;show('prompt',a&&!a.quiet&&!(over&&a.type==='talk'));if(a)el('prompt').lastElementChild.textContent=a.label
   show('go',j.hold>0);if(j.hold>0)text('go',Math.ceil(j.hold))
   el('hit').style.opacity=Math.min(.75,g.flash)
-  if(chat!==g.chat){
-    chat=g.chat;show('chat',chat)
-    if(chat){text('who',chat.name);text('topic',chat.title||'');text('speech',chat.text);text('pay',chat.pay||'');el('choices').replaceChildren(...chat.choices.map((c,i)=>{const b=document.createElement('button');b.innerHTML='<kbd>'+(i+1)+'</kbd>';b.append(c.label);b.dataset.choice=i;if(!i)b.className='main';return b}));el('chat').firstElementChild.focus({preventScroll:true})}
+  const c=g.chat,said=c||(g.said?.t>=0?g.said:null),last=c&&c.beat===c.lines.length-1
+  show('subtitle',!!said);if(said){text('who',said.name);text('speech',said.lines[said.beat])}
+  const stage=c?(last?'fin':'suite'):''
+  if(chat!==c||el('choices').dataset.stage!==stage){
+    chat=c;el('choices').dataset.stage=stage;show('choices',!!c)
+    if(c)el('choices').replaceChildren(...[last?['E',c.choices[0].label,c.pay,'next']:['E','Suite','','next'],['Échap',c.choices[1].label,'','later']].map(([key,label,extra,what])=>{
+      const b=document.createElement('button'),k=document.createElement('kbd');k.textContent=key;b.append(k,label);b.dataset.choice=what
+      if(extra){const i=document.createElement('i');i.textContent=extra;b.append(i)}return b}))
   }
-  const r=j.result,on=r&&g.clock<j.resultUntil&&!j.active;show('result',on)
-  if(on){el('result').className=r.won?'won':'lost';text('verdict',r.title);text('result-name',r.name);text('result-text',r.text);text('result-pay',r.pay?'+'+r.pay.toLocaleString('fr-CA')+' $':'');show('retry',!!r.retry)}
+  const named=j.active&&g.clock<j.titled&&!c;show('named',named);if(named)text('named',j.active.name)
+  const r=j.result,on=r&&g.clock<j.resultUntil&&!j.active;show('result',on&&!c)
+  if(on){el('result').className=r.won?'won':'lost';text('verdict',r.title);text('result-text',r.won?'':r.text);text('result-pay',r.pay?'+'+r.pay.toLocaleString('fr-CA')+' $':'');show('retry',!!r.retry)}
 }
 // The next turn, in large type.
 let asked=0,leg=null
@@ -185,4 +193,10 @@ export function pinTarget(g,project){
   if(!on){show('pin',false);return}
   const s=project({x:q.x,z:q.z,y:q.line?4.6:6.4});show('pin',s.show)
   if(s.show){el('pin').style.left=s.x+'%';el('pin').style.top=s.y+'%';text('pin',Math.round(dist(q,g.player))+' m')}
+}
+// The key to talk hangs by the person, not in the middle of the screen.
+export function promptAt(g,project){
+  const a=g.action,q=a?.type==='talk'&&spot(a.mission),s=q&&project({x:q.x,z:q.z,y:2.15}),b=el('prompt')
+  b.classList.toggle('there',!!s?.show)
+  b.style.left=s?.show?Math.max(12,Math.min(88,s.x))+'%':'';b.style.top=s?.show?Math.max(24,s.y)+'%':''
 }

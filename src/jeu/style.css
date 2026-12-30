@@ -14,9 +14,9 @@ a{color:var(--sun)}small{color:#cbbfab;font-size:12px}
 #loading span{margin-top:26px;color:#cbbfab}
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #000a}#hud button{pointer-events:auto}
 #hit{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 140px 40px #c4160f}
-#mission{position:absolute;left:22px;top:20px;width:min(330px,44vw);background:var(--shade);border-left:4px solid var(--brick);padding:12px 15px;text-shadow:none}
-.line{display:flex;justify-content:space-between;gap:12px;font:600 14px/1.2 "Barlow Condensed";color:var(--sun)}
-#mission strong{display:block;font:700 23px/1.12 "Barlow Condensed";margin:3px 0}#mission p{margin:0;font-size:14px}
+#mission{position:absolute;left:22px;top:20px;width:min(350px,44vw);text-shadow:0 0 3px #000,0 1px 5px #000c}
+.line{display:flex;align-items:baseline;gap:12px;font:600 14px/1.2 "Barlow Condensed";color:var(--sun)}
+#mission #kind{font:400 23px/1 Yellowtail}#mission strong{display:block;font:700 26px/1.1 "Barlow Condensed";margin:3px 0}#mission p{margin:0;font-size:14px}
 #clock{font-size:20px;color:var(--paper);font-variant-numeric:tabular-nums}#clock.low{color:#ff7a5e}
 #status{position:absolute;right:24px;top:18px;text-align:right;width:190px}
 #cash{font:700 34px/1 "Barlow Condensed";font-variant-numeric:tabular-nums}
@@ -25,30 +25,36 @@ a{color:var(--sun)}small{color:#cbbfab;font-size:12px}
 .gauge{height:7px;background:#0009;border-radius:2px;overflow:hidden;margin:6px 0}.gauge i{display:block;height:100%;transform-origin:left;background:var(--paper)}
 #health i{background:var(--copper)}.gauge.low i{background:#ff5a3c}#boost i{background:var(--sun)}
 #ammo{font:600 16px "Barlow Condensed"}
-#toast{position:absolute;left:50%;top:15%;transform:translateX(-50%);max-width:80vw;font:700 25px/1.15 "Barlow Condensed";text-align:center;background:var(--shade);padding:9px 20px;border-radius:3px}
+#toast{position:absolute;left:50%;top:15%;transform:translateX(-50%);max-width:80vw;font:700 25px/1.15 "Barlow Condensed";text-align:center;text-shadow:0 0 4px #000,0 2px 7px #000}
 #toast.win{color:var(--copper)}#toast.alert{color:#ff9a82}#toast.warn,#toast.gate{color:var(--sun)}
 #menu:not([hidden])~#toast{z-index:9}
-#prompt{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);background:var(--shade);font-weight:700;font-size:17px;padding:11px 18px;border-color:#f4ead866}
+#prompt{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);background:var(--shade);font-weight:700;font-size:17px;padding:11px 18px;border-color:#f4ead866}#prompt.there{bottom:auto;transform:translate(-50%,-100%);background:none;border:0;padding:4px;font:700 21px "Barlow Condensed";text-shadow:0 0 3px #000,0 1px 5px #000}
 #pin{position:absolute;transform:translate(-50%,-100%);font:700 17px "Barlow Condensed";background:var(--sun);color:var(--ink);padding:1px 8px;border-radius:3px;text-shadow:none}
-#gps{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--shade);border-bottom:4px solid var(--sun);padding:8px 18px 8px 12px;text-shadow:none}#gps[hidden]{display:none}#gps svg{width:42px;height:42px;fill:var(--sun);flex:none}#gps[data-turn=gauche] svg{transform:rotate(-90deg)}#gps[data-turn=droite] svg{transform:rotate(90deg)}#gps[data-turn=demi-tour] svg{transform:rotate(180deg)}#gps strong{display:block;font:700 25px/1.1 "Barlow Condensed";white-space:nowrap}#gps span{font-size:14px}
+#gps{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;text-shadow:0 0 3px #000,0 1px 6px #000}#gps[hidden]{display:none}#gps svg{width:42px;height:42px;fill:var(--sun);flex:none;filter:drop-shadow(0 1px 3px #000b)}#gps[data-turn=gauche] svg{transform:rotate(-90deg)}#gps[data-turn=droite] svg{transform:rotate(90deg)}#gps[data-turn=demi-tour] svg{transform:rotate(180deg)}#gps strong{display:block;font:700 25px/1.1 "Barlow Condensed";white-space:nowrap}#gps span{font-size:14px}
 #go{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);font:400 150px "Racing Sans One"}
 #place{position:absolute;left:22px;bottom:20px;display:flex;align-items:flex-end;gap:14px}
 #radar-button{padding:0;border:3px solid var(--paper);border-radius:50%;overflow:hidden;width:186px;height:186px;background:#2b2826}#radar{width:100%;height:100%;display:block}
 #street{display:block;font:400 27px/1.05 Yellowtail;max-width:260px}#time{font:600 17px "Barlow Condensed";font-variant-numeric:tabular-nums}
 #dash{position:absolute;right:24px;bottom:20px;text-align:right;width:168px}#speed{font:400 68px/.86 "Racing Sans One";font-variant-numeric:tabular-nums}#dash small{color:var(--paper);font-size:15px;margin-left:6px}#model{font:600 17px "Barlow Condensed"}
 [data-mode=foot] #dash{visibility:hidden}[data-mode=bike] #engine{display:none}
-#help{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:5px 13px;max-width:calc(100vw - 700px);font-size:13.5px}
+#help{position:absolute;left:calc(50% + 85px);bottom:20px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:5px 13px;max-width:calc(100vw - 860px);font-size:13.5px}
 #touch{display:none}
 #title{position:fixed;inset:0;z-index:8;display:flex;align-items:center;background:linear-gradient(90deg,#171310f0 0,#171310c4 34%,#17131000 72%);overflow:auto;touch-action:auto}
 #title>div{width:min(460px,92vw);margin:auto 0;padding:28px 0 28px clamp(20px,6vw,92px);box-sizing:content-box;display:grid;gap:13px}
 #title p{font-size:17px;margin:14px 0 4px}form{display:grid;gap:11px}label{display:grid;gap:4px;font-weight:700}
 select{background:#2b2826;border:1px solid var(--line);border-radius:4px;padding:10px}
 #title button{padding:13px;font-size:16px;font-weight:700}
-#chat{position:fixed;inset:0;z-index:7;display:grid;place-items:end center;padding:0 20px 7vh;background:linear-gradient(#0000 45%,#000a)}
-#chat article{width:min(620px,100%);background:#1d1a18f2;border-top:4px solid var(--brick);padding:20px 24px}
-#chat h2{font:700 30px/1.1 "Barlow Condensed";margin:4px 0 8px}#chat p{font-size:17px;margin:0 0 16px}#choices{display:flex;gap:10px;flex-wrap:wrap}#pay{color:var(--copper);font-size:18px}
-#result{position:fixed;z-index:6;left:50%;top:26%;transform:translateX(-50%);width:min(540px,90vw);text-align:center;background:#1d1a18ee;padding:20px 26px;border-top:4px solid var(--copper)}#result.lost{border-color:var(--brick)}
-#verdict{font:600 17px "Barlow Condensed";color:var(--copper)}.lost #verdict{color:#ff9a82}#result strong{display:block;font:400 42px/1.1 Yellowtail}#result p{margin:6px 0}#result b{font:700 30px "Barlow Condensed";color:var(--copper);display:block}#retry{margin-top:10px}
+/* Words lie on the picture, without a box: film subtitles and hand-painted titles. */
+.bar{position:fixed;z-index:6;left:0;right:0;height:0;background:#000;transition:height .35s ease-out;pointer-events:none}.bar:nth-of-type(odd){top:0}.bar+.bar{top:auto;bottom:0}.filmed .bar{height:11vh}.filmed #hud{visibility:hidden}.filmed #toast{display:none}
+#subtitle{position:fixed;z-index:7;left:50%;bottom:14vh;transform:translateX(-50%);width:min(760px,88vw);text-align:center;pointer-events:none;text-shadow:0 0 3px #000,0 2px 5px #000,0 0 14px #000b}
+#subtitle b{display:block;font:400 27px/1 Yellowtail;color:var(--sun);margin-bottom:5px}#subtitle b:empty{display:none}#subtitle p{margin:0;font:700 23px/1.28 Barlow;text-wrap:balance}
+body:not(.filmed) #subtitle{bottom:29vh}body:not(.filmed) #subtitle p{font-size:20px}
+#choices{position:fixed;z-index:7;left:0;right:0;bottom:0;height:11vh;display:flex;justify-content:center;align-items:center;gap:34px}#choices button{border:0;background:none;font:700 20px "Barlow Condensed";padding:8px 4px}#choices button:hover{color:var(--sun)}#choices button+button{color:#a99f90;font-weight:600}#choices i{font-style:normal;color:var(--copper);margin-left:10px}
+#named{position:fixed;z-index:6;right:30px;bottom:27vh;font:400 clamp(38px,5.4vw,68px)/1 Yellowtail;color:var(--sun);transform:rotate(-4deg);transform-origin:right;text-shadow:3px 4px 0 var(--ink),0 0 18px #0008;pointer-events:none;animation:sign .5s cubic-bezier(.2,1.3,.4,1)}
+#result{position:fixed;z-index:6;left:50%;top:21%;transform:translateX(-50%);text-align:center;width:92vw;pointer-events:none;text-shadow:3px 5px 0 var(--ink),0 0 24px #0009;animation:sign .45s cubic-bezier(.2,1.3,.4,1)}#result button{pointer-events:auto;text-shadow:none;background:var(--ink);font:700 19px "Barlow Condensed"}
+#result h2{font:400 clamp(54px,8.4vw,108px)/.8 "Racing Sans One";letter-spacing:-.02em;margin:0;display:inline-block}#result h2 i{display:block;font:400 .86em/.8 Yellowtail;letter-spacing:0;color:var(--sun);transform:rotate(-4deg);margin:.02em 0 0 1.1em}#result.lost h2 i{color:#ff6a4d}
+#result b{display:block;font:700 46px/1 "Barlow Condensed";color:var(--copper);margin-top:24px}#result b:empty,#result p:empty{display:none}#result p{font:700 21px Barlow;margin:24px 0 14px;text-shadow:0 0 4px #000,0 2px 6px #000}
+@keyframes sign{from{opacity:0;scale:1.18}}
 #menu{position:fixed;inset:0;z-index:7;display:grid;grid-template-columns:1fr 390px;background:#1d1a18}
 #atlas{position:relative;min-width:0;min-height:0}#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 #map-tools{position:absolute;right:14px;top:14px;display:grid;gap:6px}#map-tools button{width:42px;height:42px;padding:0;font-size:21px;background:#1d1a18}
@@ -63,10 +69,11 @@ nav{display:flex;gap:4px}nav button{flex:1;padding:9px 4px;font:600 17px "Barlow
 @media(max-width:1080px){#help{display:none}}
 @media(max-width:820px){#title{background:#171310d9}#menu{grid-template-columns:1fr;grid-template-rows:42vh 1fr}#menu aside{border-left:0;border-top:1px solid var(--line);padding:12px}}
 @media(pointer:coarse){
-  #toast{top:33%;font-size:20px}#help,#prompt kbd,#chat kbd{display:none}#radar-button{width:116px;height:116px}#place{left:12px;bottom:auto;top:128px;align-items:flex-start}#street{font-size:20px;max-width:120px}
+  #gps{top:258px;gap:8px}#gps svg{width:32px;height:32px}#gps strong{font-size:21px}#named{bottom:44vh;right:16px}#mission #kind{font-size:20px}#choices button{padding:14px 6px}
+  #toast{top:33%;font-size:20px}#help,#prompt kbd,#choices kbd,#retry kbd{display:none}#radar-button{width:116px;height:116px}#place{left:12px;bottom:auto;top:128px;align-items:flex-start}#street{font-size:20px;max-width:120px}
   #mission{left:10px;top:10px;padding:8px 11px;width:min(250px,54vw)}#mission strong{font-size:19px}#status{right:12px;top:10px;width:132px}#cash{font-size:26px}
   #dash{bottom:170px;right:12px;width:110px}#speed{font-size:42px}#prompt{bottom:auto;top:44%}
   #touch{display:flex;justify-content:space-between;align-items:flex-end;position:absolute;inset:auto 10px calc(14px + env(safe-area-inset-bottom));gap:10px}
   #touch>div:first-child{display:flex;gap:8px}#touch>div:last-child{display:grid;grid-template-columns:repeat(3,58px);gap:8px}#touch button{height:58px;min-width:58px;padding:0;background:#1d1a18b0;font-weight:700;font-size:13px}
 }
-@media(prefers-reduced-motion:reduce){#hit{display:none}}
+@media(prefers-reduced-motion:reduce){#named,#result{animation:none}.bar{transition:none}#hit{display:none}}

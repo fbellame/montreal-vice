@@ -3,6 +3,7 @@
 import {corner,route,measure,dist,nearestRoad,along,roads,beyond,generator,quartiers} from './city.js'
 import {packs,refused} from './packs.js'
 import {steps,sample} from './steps.js'
+import {look} from './cast.js'
 
 export const short=n=>n.replace(/^(Rue|Avenue|Boulevard) (de la |de l'|des |du |de |d')?/,'').replace(/ (Est|Ouest)$/,'')
 // A place is a real corner, ["street","street"], or {x,z,nom}.
@@ -35,7 +36,7 @@ for(const p of packs)for(const m of p.missions||[])try{
   need(m,'id','nom','contact','lieu','paie','intro','etapes','fin')
   if(!m.etapes.length)throw Error('aucune étape')
   if(missions.some(o=>o.id===full(p,m.id)))throw Error('id en double')
-  missions.push({id:full(p,m.id),pack:p,name:m.nom,contact:m.contact,place:place(m.lieu),pay:m.paie,needs:(m.apres||[]).map(id=>full(p,id)),brief:m.intro,steps:m.etapes.map(e=>step(p,e)),end:m.fin})
+  missions.push({id:full(p,m.id),pack:p,name:m.nom,contact:m.contact,look:look(m.contact,m.allure),place:place(m.lieu),pay:m.paie,needs:(m.apres||[]).map(id=>full(p,id)),brief:m.intro,steps:m.etapes.map(e=>step(p,e)),end:m.fin})
 }catch(e){refused.push({id:p.id+'/'+m.id,nom:m.nom||p.nom,why:e.message})}
 
 export class Jobs{
@@ -71,6 +72,7 @@ export class Jobs{
     if(s.clock)this.time=s.clock
     this.kinds[s.type].begin?.(s,this)
     if(!this.active)return
+    if(!this.step)this.titled=g.clock+5
     g.event('','gate')
   }
   finish(won,why=''){
@@ -81,9 +83,9 @@ export class Jobs{
     if(won){
       const first=!this.done.includes(m.id),pay=first?m.pay:Math.round(m.pay*.4)
       if(first)this.done.push(m.id)
-      g.cash+=pay;g.event('','win')
-      this.result={won,title:'Mission réussie',name:m.name,text:m.end,pay}
-    }else{g.event('','alert');this.result={won,title:'Mission échouée',name:m.name,text:why,pay:0,retry:m}}
+      g.cash+=pay;g.event('','win');g.say(m.contact,m.end,3.6)
+      this.result={won,title:'réussie',name:m.name,text:m.end,pay}
+    }else{g.event('','alert');this.result={won,title:'ratée',name:m.name,text:why,pay:0,retry:m}}
     this.resultUntil=g.clock+6.5
     g.tell('mission',{id:m.id,won})
   }

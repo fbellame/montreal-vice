@@ -67,10 +67,11 @@ setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération g
     <small>Ton coin de rue reste dans ce navigateur. Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics (CC BY 4.0)</small>
   </div>
 </section>
-<section id="chat" role="dialog" aria-modal="true" aria-labelledby="who" hidden>
-  <article tabindex="-1"><div class="line"><span id="who"></span><span id="pay"></span></div><h2 id="topic"></h2><p id="speech"></p><div id="choices"></div></article>
-</section>
-<section id="result" hidden><span id="verdict"></span><strong id="result-name"></strong><p id="result-text"></p><b id="result-pay"></b><button id="retry" hidden>Réessayer</button></section>
+<section id="result" hidden><h2>Mission<i id="verdict"></i></h2><b id="result-pay"></b><p id="result-text"></p><button id="retry" hidden><kbd>↵</kbd>Réessayer</button></section>
+<div id="named" hidden></div>
+<div class="bar"></div><div class="bar"></div>
+<div id="subtitle" aria-live="polite" hidden><b id="who"></b><p id="speech"></p></div>
+<div id="choices" hidden></div>
 <section id="menu" aria-label="Carte et menu" hidden>
   <div id="atlas"><canvas id="map"></canvas><div id="map-tools"><button id="zoom-in" aria-label="Zoomer">+</button><button id="zoom-out" aria-label="Dézoomer">−</button><button id="center" aria-label="Me centrer" title="Me centrer">◎</button><button id="city" aria-label="Voir toute la ville" title="Voir toute la ville">⛶</button></div><p id="legend"></p></div>
   <aside>

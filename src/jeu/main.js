@@ -12,7 +12,7 @@ import {start,corners} from './missions.js'
 import {packs,prive,refused,turn,onFail} from './packs.js'
 import {wake,sound,toggle,fx} from '../audio.js'
 import {metres} from './gps.js'
-import {el,update,radar,atlas,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
+import {el,update,radar,atlas,promptAt,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
 import {view} from './view.js'
 
 // Fonts are a nicety: never hold the game up for them.
@@ -157,7 +157,7 @@ function press(code){
   wake()
   if(open==='title')return
   if(photo){if(code==='KeyP'||code==='Escape'){photo=false;el('hud').hidden=false}return}
-  if(game.chat){const n=/^(?:Digit|Numpad)([1-9])$/.exec(code);if(n)game.answer(n[1]-1);else if(code==='KeyE'||code==='Enter')game.answer(0);else if(code==='Escape')game.answer(game.chat.choices.length-1);keys.clear();return}
+  if(game.chat){if(code==='KeyE'||code==='Enter'||code==='Space')game.next();else if(code==='Escape'||code==='Digit2')game.answer(1);else if(code==='Digit1')game.answer(0);keys.clear();return}
   if(code==='KeyM'||code==='Escape'){toggleMenu();return}
   if(code==='KeyV'){mute=toggle();game.message(mute?'Son coupé':'Son activé');return}
   if(open)return
@@ -178,20 +178,20 @@ function press(code){
 addEventListener('keydown',e=>{
   if(e.target.type==='range'&&e.code.startsWith('Arrow'))return
   if(e.metaKey||e.ctrlKey||e.altKey||open==='title')return
-  if((e.code==='Enter'||e.code==='Space')&&e.target.closest?.('#menu button,#menu a,#chat button'))return
+  if((e.code==='Enter'||e.code==='Space')&&e.target.closest?.('#menu button,#menu a,#choices button'))return
   if(e.code==='Space'||e.code.startsWith('Arrow')||e.code==='Enter')e.preventDefault()
   if(!e.repeat)press(e.code)
 })
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>keys.clear())
 el('prompt').onclick=()=>press('KeyE')
-el('choices').onclick=e=>{const b=e.target.closest('[data-choice]');if(b)game.answer(Number(b.dataset.choice))}
+el('choices').onclick=e=>{const b=e.target.closest('[data-choice]');if(b)b.dataset.choice==='next'?game.next():game.answer(1)}
 el('retry').onclick=()=>{const m=game.jobs.result?.retry;if(!m)return;game.jobs.result=null;game.clearHeat();game.begin(m.place);game.jobs.begin(m)}
 for(const b of document.querySelectorAll('[data-key]')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key)}
   b.onlostpointercapture=()=>keys.delete(b.dataset.key);b.oncontextmenu=e=>e.preventDefault()
 }
-canvas.addEventListener('pointerdown',e=>{if(open||game.chat)return;canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,a:look,id:e.pointerId,far:0,t:performance.now()}})
+canvas.addEventListener('pointerdown',e=>{if(!open&&game.chat){game.next();return}if(open)return;canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,a:look,id:e.pointerId,far:0,t:performance.now()}})
 canvas.addEventListener('pointermove',e=>{if(e.pointerId!==drag?.id)return;drag.far=Math.max(drag.far,Math.abs(e.clientX-drag.x));look=drag.a-(e.clientX-drag.x)*Math.PI*2/innerWidth})
 canvas.addEventListener('pointerup',()=>{if(drag&&drag.far<5&&performance.now()-drag.t<260&&!photo)game.fire()})
 canvas.addEventListener('lostpointercapture',()=>drag=null)
@@ -217,7 +217,7 @@ function frame(now){
       if(!drag)look*=Math.exp(-dt*5)
     }
     const heading=draw(dt,open==='title'?Math.sin(now/9000)*.7:held('KeyL')?Math.PI:look)
-    if(!open){update(game);pinTarget(game,draw.project);if((tick^=1))radar(game,heading)}
+    if(!open){update(game);pinTarget(game,draw.project);promptAt(game,draw.project);if((tick^=1))radar(game,heading)}
   }
   if(now>until)el('toast').hidden=true
   requestAnimationFrame(frame)

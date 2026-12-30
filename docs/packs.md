@@ -51,6 +51,7 @@ Une liste. `packs/base/missions.json` en contient six, de tous les types.
   "id": "livraison",
   "nom": "Café tiède",
   "contact": "Léa",
+  "allure": { "cheveux": "#5b3620", "coiffure": "long", "haut": "#2f6f73", "avec": ["lunettes"] },
   "lieu": ["Rue Saint-Denis", "Avenue Duluth Est"],
   "paie": 400,
   "apres": ["base/bagels"],
@@ -61,6 +62,16 @@ Une liste. `packs/base/missions.json` en contient six, de tous les types.
   "fin": "Ce qu'on lit après."
 }]
 ```
+
+Le contact attend en personne sur le trottoir, au coin de `lieu`. Quand on lui parle, le jeu le filme et dit `intro` phrase par phrase, en sous-titres : écris des phrases courtes, qui s'enchaînent comme au cinéma. `fin` se lit de la même façon, après « Mission réussie ».
+
+`allure` décrit le contact. Tout est facultatif ; ce qui manque est tiré de son nom, donc il garde la même tête partout.
+
+| Clé | Valeurs |
+|---|---|
+| `peau`, `cheveux`, `haut`, `bas`, `accent` | Une couleur, `"#a8452f"`. `accent` teint la casquette, la tuque et le foulard |
+| `coiffure` | `court`, `long`, `chignon`, `chauve` |
+| `avec` | Une liste : `lunettes`, `moustache`, `barbe`, `casquette`, `tuque`, `tablier`, `dossard`, `foulard` |
 
 `apres` nomme les missions à finir d'abord : `livraison` dans le même pack, `base/bagels` dans un autre. Sans `apres`, la mission est ouverte dès le début. Plusieurs histoires avancent en parallèle.
 

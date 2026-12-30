@@ -1,3 +1,4 @@
+import {spot,angle,beats,reading} from './cast.js'
 import {along,bearing,beyond,bixi,clamp,delta,dist,generator,heads,holeGrid,indoors,LIMIT,nearestRoad,nodes,pushDisc,roads,roadsNear,route,visible,monument,nearestOn,quartiers,quartierAt} from './city.js'
 import {level,roadLevel,apart,fits,passOf} from './levels.js'
 import './saint-denis.js'
@@ -145,13 +146,14 @@ export class Game{
     return n?{label:'Jaser',type:'chat',ped:n}:null
   }
   interact(){
-    if(this.chat){this.answer(0);return}
+    if(this.chat){this.next();return}
     const a=this.action
     if(!a){if(this.car)this.message('Ralentis pour descendre','warn');return}
     if(a.type==='talk'){
       const m=a.mission,again=this.jobs.done.includes(m.id)
-      this.chat={name:m.contact,title:m.name,text:m.brief,pay:'+'+(again?Math.round(m.pay*.4):m.pay).toLocaleString('fr-CA')+' $',choices:[
-        {label:again?'Refaire la mission':'J’embarque',run:()=>this.jobs.begin(m)},
+      const at=spot(m,this.player)||{...m.place,a:0};this.said=null
+      this.chat={mission:m,name:m.contact,at,angle:angle(at,this.cars),lines:beats(m.brief),beat:0,t:0,talking:true,pay:'+'+(again?Math.round(m.pay*.4):m.pay).toLocaleString('fr-CA')+' $',choices:[
+        {label:again?'On remet ça':'J’embarque',run:()=>this.jobs.begin(m)},
         {label:'Plus tard',run:()=>{this.quiet=m.id}}]}
       if(!this.car)this.walker.speed=0;else this.car.speed=0
     }else if(a.type==='home'){
@@ -182,10 +184,21 @@ export class Game{
     if(this.place)this.message(of.welcome||of.name)
     this.tell('interior',this.place?.id||null)
   }
+  // On to the next line; after the last one, yes.
+  next(){
+    const c=this.chat;if(!c)return
+    if(c.beat<c.lines.length-1){c.beat++;c.t=0;c.talking=true}else this.answer(0)
+  }
+  // Words heard outside of a scene, as subtitles.
+  say(name,text,wait=0){this.said={name,lines:beats(text),beat:0,t:-wait}}
+  hear(dt){
+    const s=this.said;if(!s)return
+    if((s.t+=dt)>reading(s.lines[s.beat])){s.t=0;if(++s.beat>=s.lines.length)this.said=null}
+  }
   answer(i){const c=this.chat?.choices[i];if(!c)return;this.chat=null;c.run()}
   gossip(n){
     n.pause=4;n.a=bearing(n,this.walker)
-    this.message('« '+pick(lines)+' »')
+    this.say('',pick(lines))
   }
   enter(c,quiet=false){
     const from=this.traffic.includes(c)
@@ -691,7 +704,13 @@ export class Game{
     if(!(this.clock<this.told)){this.told=this.clock+6;this.message('Rue barrée : la suite de la ville reste à construire','warn')}
   }
   update(dt,k){
-    if(this.chat)return
+    // The street goes on living behind a conversation; its two people are safe.
+    if(this.chat){
+      const c=this.chat,line=c.lines[c.beat],last=c.beat===c.lines.length-1;c.t+=dt
+      c.talking=c.t<reading(line)-.9
+      if(!last&&c.t>reading(line)){c.beat++;c.t=0}
+      k={};this.safe=this.clock+1.5;this.player.speed=0
+    }else this.hear(dt)
     this.clock+=dt;this.cool-=dt
     // A place whose pack broke down lets its visitor out.
     if(this.place?.pack.failed)this.pass(this.place.doors[0])
