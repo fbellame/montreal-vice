@@ -1,0 +1,13 @@
+{
+  "id": "dernier-panier",
+  "nom": "Le dernier panier",
+  "auteurs": [
+    {
+      "github": "fbellame",
+      "modele": "gpt-6.3-astra"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "1.0.0",
+  "api": 1
+}
