@@ -60,6 +60,23 @@ for(const st of stations.filter(s=>s.doors.length))test('every door of '+st.name
     assert.ok(st.parts.some(s=>floorAt(s,x,z,y)!==null))
   }
 })
+test('nothing drawn stands where one can walk',async()=>{
+  // Only signs need a canvas: a dumb one will do.
+  const pen=new Proxy({},{get:(o,k)=>k in o?o[k]:()=>({width:1,data:[],addColorStop(){}}),set:(o,k,v)=>{o[k]=v;return true}})
+  globalThis.document??={createElement:()=>({width:1,height:1,getContext:()=>pen})}
+  const {metroView}=await import('../src/jeu/metro-view.js'),{Matrix4,Vector3,Box3}=await import('three'),{scene}=metroView()
+  const boxes=[],unit=new Box3(new Vector3(-.5,-.5,-.5),new Vector3(.5,.5,.5));scene.updateMatrixWorld(true)
+  // Handrails and posts aside: one brushes past them.
+  // The fixed parts: stations and tunnels, not trains nor people, which are drawn later.
+  scene.traverse(o=>{if(o.isInstancedMesh)for(let i=0;i<o.count;i++){const m=new Matrix4();o.getMatrixAt(i,m);m.premultiply(o.matrixWorld);const s=new Vector3().setFromMatrixScale(m).toArray().sort((a,b)=>a-b);if(s[1]>.1)boxes.push({b:unit.clone().applyMatrix4(m),inv:m.clone().invert()})}})
+  assert.ok(boxes.length>5000,boxes.length+' boîtes')
+  const cells=new Map(),key=(x,z)=>Math.floor(x/2)+','+Math.floor(z/2)
+  for(const o of boxes)for(let i=Math.floor(o.b.min.x/2);i<=Math.floor(o.b.max.x/2);i++)for(let j=Math.floor(o.b.min.z/2);j<=Math.floor(o.b.max.z/2);j++){const k=i+','+j;cells.has(k)?cells.get(k).push(o):cells.set(k,[o])}
+  const g=quiet(),hits=new Map(),v=new Vector3()
+  for(const st of stations.filter(s=>s.doors.length))for(const [x,z,y] of explore(entrances.find(e=>e.st===st),g))for(const [dx,dz] of [[0,0],[.1,0],[0,.1]])for(const h of [1.2,1.62])
+    for(const o of cells.get(key(x+dx,z+dz))||[])if(o.b.containsPoint(v.set(x+dx,y+h,z+dz))){v.applyMatrix4(o.inv);if(Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z))<.5){const k=st.name+' x '+Math.round(x/4)*4+' z '+Math.round(z/4)*4+' y '+Math.round(y);hits.set(k,(hits.get(k)||0)+1)}}
+  assert.deepEqual([...hits],[])
+})
 test('trains keep apart, stop at the platforms and never jump except to turn round',()=>{
   let was=trains(0)
   for(let t=.1;t<PERIOD;t+=.1){

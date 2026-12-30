@@ -124,8 +124,8 @@ export function metroView(){
     }
 
     // The two platforms, their walls, and the vault: high by the stairs, low elsewhere.
-    // Corridors that open straight on a platform, by side.
-    const mouths=k=>around.filter(q=>q.kind==='room'&&Math.abs(q.y0-DECK)<.1&&Math.abs((k>0?q.x0:q.x1)-c-k*BACK)<.05)
+    // Corridors that open through the long walls, by side: on a platform, or on the hall above it.
+    const mouths=(k,y=DECK)=>around.filter(q=>q.kind==='room'&&Math.abs(q.y0-y)<.1&&Math.abs((k>0?q.x0:q.x1)-c-k*BACK)<.05)
     const clear=(k,z,r)=>!mouths(k).some(q=>z>q.z0-r&&z<q.z1+r)
     const high=st.halls.map(h=>h.dir>0?[Math.max(z0,h.z0),h.foot+3]:[h.foot-3,Math.min(z1,h.z1)])
     const cut=[];{let z=z0;for(const [a,b] of high.slice().sort((m,n)=>m[0]-n[0])){if(a>z)cut.push([z,a,LOW]);cut.push([a,b,TOP]);z=b}if(z<z1)cut.push([z,z1,LOW])}
@@ -133,9 +133,9 @@ export function metroView(){
       span(c-BACK,y,a,c+BACK,y+.25,b,st.ceiling)
       for(const k of [-1,1]){
         let from=a
-        for(const q of [...mouths(k).filter(q=>q.z0>=a&&q.z1<=b).sort((m,n)=>m.z0-n.z0),{z0:b,z1:b}]){
+        for(const q of [...[...mouths(k),...(y===TOP?mouths(k,HALL):[])].filter(q=>q.z0>=a&&q.z1<=b).sort((m,n)=>m.z0-n.z0),{z0:b,z1:b}]){
           if(q.z0>from){span(c+k*BACK,DECK,from,c+k*(BACK+.2),y,q.z0,st.wall);span(c+k*(BACK-.015),DECK,from,c+k*BACK,DECK+.16,q.z0,INK,B)}
-          if(q.z1>q.z0)span(c+k*BACK,DECK+q.h,q.z0,c+k*(BACK+.2),y,q.z1,st.wall)
+          if(q.z1>q.z0){span(c+k*BACK,q.y0+q.h,q.z0,c+k*(BACK+.2),y,q.z1,st.wall);if(q.y0>DECK+.1)span(c+k*BACK,DECK,q.z0,c+k*(BACK+.2),q.y0-.25,q.z1,st.wall)}
           from=q.z1
         }
         span(c+k*(BACK-.015),DECK+3.1,a,c+k*BACK,DECK+3.35,b,st.trim,B)
