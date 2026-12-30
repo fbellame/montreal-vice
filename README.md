@@ -4,9 +4,9 @@
 
 **[Jouer](https://fbellame.github.io/montreal-vice/)** · [Version hors ligne, un seul fichier](https://fbellame.github.io/montreal-vice/montreal-vice.html) (enregistre la page, puis ouvre-la d'un double-clic)
 
-Dix-sept quartiers d'un seul tenant, tout autour du mont Royal : **Le Plateau, Mile End, Outremont, La Petite-Patrie, Rosemont, Villeray, Parc-Extension, Ville-Marie, Westmount, Côte-des-Neiges, Notre-Dame-de-Grâce, Hampstead, Côte-Saint-Luc, Montréal-Ouest, Mont-Royal, Le Sud-Ouest et Verdun**. Près de 119 000 bâtiments, 183 000 arbres, une montagne qu'on gravit jusqu'à la croix, les ruelles, les stations BIXI, le réseau cyclable, quarante-huit stations de métro sur quatre lignes et la voie ferrée avec ses passages. Six missions, un taxi, dix bagels dorés par quartier et une police de une à cinq étoiles. En hiver, la chaussée glisse.
+Vingt-quatre quartiers reliés par la route, dont Laval et Longueuil par leurs ponts : **Le Plateau, Mile End, Outremont, La Petite-Patrie, Rosemont, Villeray, Parc-Extension, Ville-Marie, Westmount, Côte-des-Neiges, Notre-Dame-de-Grâce, Hampstead, Côte-Saint-Luc, Montréal-Ouest, Mont-Royal, Le Sud-Ouest, Verdun, Saint-Laurent, Ahuntsic, Saint-Michel, Hochelaga-Maisonneuve, Mercier, Laval et Longueuil**. Près de 179 000 bâtiments, 273 000 arbres, une montagne qu'on gravit jusqu'à la croix, les ruelles, 766 stations BIXI, marquées sur la carte, le réseau cyclable, le métro au complet (68 stations, quatre lignes) et la voie ferrée avec ses passages. Six missions, un taxi, dix bagels dorés par quartier et une police de une à cinq étoiles. En hiver, la chaussée glisse.
 
-Les façades, les intérieurs et la profondeur du métro, le relief de la montagne et une partie des étages sont estimés, comme les arbres de rue des villes autonomes, qui n'ont pas d'inventaire public. Les autoroutes ne sont pas encore là. Les personnages et les missions sont fictifs.
+Les façades, les intérieurs et la profondeur du métro, le relief de la montagne et une partie des étages sont estimés, comme les arbres de rue des villes autonomes, de Saint-Laurent, de Laval et de Longueuil, absents de l'inventaire public. Les ponts sont à plat sur l'eau. Les autoroutes ne sont pas encore là. Les personnages et les missions sont fictifs.
 
 ## Touches
 
@@ -70,4 +70,4 @@ npm run image -- mon-id             # des images du résultat
 
 ## Licence
 
-[MIT-0](LICENSE) : fais-en ce que tu veux. Les données de la carte ont [leurs propres licences](LICENSE-DATA.md) : © les contributeurs d'OpenStreetMap (ODbL) ; arbres publics et découpage des quartiers, Ville de Montréal (CC BY 4.0).
+[MIT-0](LICENSE) : fais-en ce que tu veux. Les données de la carte ont [leurs propres licences](LICENSE-DATA.md) : © les contributeurs d'OpenStreetMap (ODbL) ; empreintes de bâtiments de Microsoft à Laval et à Longueuil (ODbL) ; arbres publics et découpage des quartiers, Ville de Montréal (CC BY 4.0).

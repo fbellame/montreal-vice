@@ -1,5 +1,5 @@
 import {spot} from './cast.js'
-import {rails,cycle,along,areas,roads,roadsNear,buildings,box,quartiers,limits,metro,beyond,LIMIT} from './city.js'
+import {rails,cycle,along,areas,roads,roadsNear,nearestRoad,buildings,box,quartiers,limits,metro,bixi,beyond,LIMIT} from './city.js'
 import {entrances,lines as metros} from './metro.js'
 import {stations as gas} from './gas.js'
 import {ahead,metres} from './gps.js'
@@ -39,6 +39,28 @@ export function face(ctx,x,y,r,l,ring='#17140f'){
   ctx.restore();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.lineWidth=r*.16;ctx.strokeStyle=ring;ctx.stroke()
 }
 const marks=metro.filter(m=>beyond(m.x,m.z)<=LIMIT)
+// BIXI stations: a small red badge, a white bicycle, and the name once there is room.
+const docks=bixi.filter(b=>beyond(b.x,b.z)<=LIMIT)
+export const stands=()=>docks.map(b=>({x:b.x,z:b.z,bixi:true,get name(){const q=nearestRoad(b);return 'Station BIXI'+(q?.road.name?' · '+short(q.road.name):'')}}))
+const stickers=new Map()
+function sticker(size){
+  const key=Math.round(size*2)/2;if(stickers.has(key))return stickers.get(key)
+  const c=document.createElement('canvas'),u=key/20,named=key>=30,h=named?28:20;c.width=Math.ceil(24*u);c.height=Math.ceil((h+4)*u)
+  const x=c.getContext('2d');x.scale(u,u);x.translate(2,2);x.lineCap=x.lineJoin='round'
+  const plate=(d,color)=>{x.fillStyle=color;x.beginPath();x.roundRect(-d,-d,20+2*d,h+2*d,5+d);x.fill()}
+  plate(1.6,'#17140f');plate(.4,'#fff');plate(-.6,'#d8232a')
+  x.strokeStyle='#fff';x.lineWidth=key<16?2.2:1.6
+  for(const w of [5.4,14.6]){x.beginPath();x.arc(w,12.6,3.1,0,TAU);x.stroke()}
+  // Low frame, tall handlebar: the shape of a BIXI.
+  x.beginPath();x.moveTo(5.4,12.6);x.lineTo(7.6,7.4);x.moveTo(6.4,7);x.lineTo(8.8,7);x.moveTo(5.4,12.6);x.lineTo(9.6,12.6);x.lineTo(13.4,8);x.moveTo(14.6,12.6);x.lineTo(12.8,5.2);x.lineTo(14.9,4.6);x.stroke()
+  if(named){x.fillStyle='#fff';x.font='700 9.5px "Barlow Condensed"';x.textAlign='center';x.textBaseline='middle';x.fillText('BIXI',10,22.4)}
+  stickers.set(key,c);return c
+}
+// `size` is the badge's width; under 9 pixels a bicycle is only a smudge.
+function badge(ctx,x,y,size){
+  if(size<9){ctx.fillStyle='#d8232a';ctx.strokeStyle='#fff';ctx.lineWidth=size*.12;ctx.beginPath();ctx.arc(x,y,size/2,0,TAU);ctx.fill();ctx.stroke();return}
+  const c=sticker(size);ctx.drawImage(c,Math.round(x-c.width/2),Math.round(y-c.height/2))
+}
 export function points(g,close=true){
   const list=[]
   if(!g.jobs.active)for(const m of g.jobs.available)list.push({...m.place,color:g.jobs.done.includes(m.id)?'#8f867b':'#ff6a45',label:m.contact[0],mission:m,look:m.look,edge:m===g.jobs.contact,name:m.contact+' · '+m.name})
@@ -69,8 +91,9 @@ export function radar(g,heading){
   const put=(o,r,color,label,edge)=>{
     let x=((o.x-p.x)*cs-(o.z-p.z)*sn)*s,y=((o.x-p.x)*sn+(o.z-p.z)*cs)*s;const d=Math.hypot(x,y),m=half-r-8
     if(d>m){if(!edge)return;x*=m/d;y*=m/d}
-    pin(ctx,half+x,half+y,r,color,label)
+    if(o.bixi)badge(ctx,half+x,half+y,r*2);else pin(ctx,half+x,half+y,r,color,label)
   }
+  for(const b of docks)if(dist(b,p)<R)put({x:b.x,z:b.z,bixi:true},11)
   treasures.forEach(t=>{if(!g.found.has(t.id)&&dist(t,p)<90)put(t,7,'#ffc436')})
   for(const q of points(g))put(q,15,q.color,q.label,q.edge)
   for(const k of g.cops)put(k,11,Math.sin(g.clock*12+k.id)>0?'#ff4335':'#4d86ff','',true)
@@ -145,6 +168,9 @@ export function atlas(g){
   const way=g.preview||g.target&&g.path
   if(way?.length){ctx.beginPath();line(ctx,way);ctx.strokeStyle='#17140f';ctx.lineWidth=Math.max(12,9*k/s);ctx.stroke();ctx.strokeStyle=ink.route;ctx.lineWidth=Math.max(7,5*k/s);ctx.stroke()}
   ctx.setTransform(1,0,0,1,0,0)
+  // From afar mere dots, under the names; then badges that grow.
+  const wide=(camera.s<.15?3.4:Math.min(30,11+Math.log2(camera.s/.15)*5.5))*k
+  for(const b of docks){const x=X(b.x),y=Y(b.z);if(x>-wide&&y>-wide&&x<W+wide&&y<H+wide)badge(ctx,x,y,wide)}
   const used=[],size=12.5*k;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round'
   if(far)for(const r of regions){
     const x=X(r.x),y0=Y(r.z),big=Math.min(34,Math.max(17,(r.x1-r.x0)*camera.s*.13))*k
@@ -173,10 +199,10 @@ export function atlas(g){
     if(camera.mission)face(ctx,x,y-34*k,22*k,camera.mission.look,ink.route);else pin(ctx,x,y-27*k,13*k,ink.route,'')
   }
   if(camera.s<=.3||W<900*k||el('menu').classList.contains('pick'))return
-  // Bike lanes, once they show.
-  ctx.translate(12*k,H-92*k);ctx.shadowColor='#000';ctx.shadowBlur=5*k;ctx.textAlign='left';ctx.font='600 '+13*k+'px "Barlow Condensed"'
+  // Bike lanes and stations, once they show.
+  ctx.translate(12*k,H-114*k);ctx.shadowColor='#000';ctx.shadowBlur=5*k;ctx.textAlign='left';ctx.font='600 '+13*k+'px "Barlow Condensed"'
   VELO.forEach(([,c,name,d],i)=>{const y=(28+i*22)*k;ctx.strokeStyle=c;ctx.lineWidth=3.4*k;ctx.lineCap='round';ctx.setLineDash(d.map(v=>v*3.4*k));ctx.beginPath();ctx.moveTo(24*k,y);ctx.lineTo(52*k,y);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#f4ead8';ctx.fillText(name,62*k,y)})
-  ctx.shadowBlur=0
+  ctx.fillText('Station BIXI',62*k,94*k);ctx.shadowBlur=0;badge(ctx,38*k,94*k,17*k)
 }
 export function mapPoint(e){const b=el('map').getBoundingClientRect();return {x:camera.x+(e.clientX-b.left-b.width/2)/camera.s,z:camera.z+(e.clientY-b.top-b.height/2)/camera.s}}
 

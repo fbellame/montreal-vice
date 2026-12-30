@@ -5,8 +5,8 @@
 // Everything is in decimetres. +x is Montréal "east" and −z Montréal "north":
 // the map is turned 57° so that Saint-Denis runs straight up.
 import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
-import {ville,project,unproject,dm,flat,box,division,ownerIn,gapTo,toSegment} from './plan.mjs'
-import {osm,trees as inventory} from './sources.mjs'
+import {ville,project,unproject,dm,flat,box,division,ownerIn,gapTo,toSegment,inside} from './plan.mjs'
+import {osm,outlines,trees as inventory} from './sources.mjs'
 
 const [id,...asked]=process.argv.slice(2),root=new URL('../quartiers/',import.meta.url)
 const stop=why=>{console.error(why);process.exit(1)}
@@ -128,6 +128,25 @@ for(const e of world){
     if(floors&&kind===0)known.push(b)
     buildings.push(b)
   }
+}
+// Off the island most houses are missing from OpenStreetMap: outlines seen from
+// the air fill the gaps, clear of what is mapped and of the streets.
+if(mine.some(s=>['Laval','Longueuil'].includes(s.arrondissement))){
+  const S=60,grid=new Map(),cellsOf=(p,pad,f)=>{const [a,b,c,d]=box(p);for(let i=Math.floor((a-pad)/S);i<=Math.floor((c+pad)/S);i++)for(let j=Math.floor((b-pad)/S);j<=Math.floor((d+pad)/S);j++)f(i+','+j)}
+  const put=(p,o)=>cellsOf(p,0,k=>{if(!grid.has(k))grid.set(k,[]);grid.get(k).push(o)})
+  for(const b of buildings)put(b.p,{p:b.p,x:b.x,z:b.z})
+  for(const e of world)if(e.type==='way'&&/^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street)/.test(tag(e,'highway')||''))for(let i=1;i<e.geometry.length;i++){const l=[pt(e.geometry[i-1]),pt(e.geometry[i])];put(l,{l})}
+  let n=0
+  for(const raw of await outlines(bounds)){
+    const p=ring(raw.map(([lon,lat])=>project(lat,lon)),.5),a=p.length>2?area(p):0;if(a<14)continue
+    const [x,z]=centre(p);if(gap(x,z,CONTEXT)>=CONTEXT)continue
+    const near=new Set();cellsOf(p,8,k=>{for(const o of grid.get(k)||[])near.add(o)})
+    if([...near].some(o=>o.l?p.some(q=>toSegment(...q,...o.l)<6)||toSegment(x,z,...o.l)<6:inside(o.x,o.z,p)||inside(x,z,o.p)||p.some(q=>inside(...q,o.p))||o.p.some(q=>inside(...q,p))))continue
+    // Numbered by their place, far above OpenStreetMap's own numbers.
+    const id=9e14+Math.round((x+50000)*10)*1e6+Math.round((z+50000)*10),b={id,p,a,x,z,kind:a<38?4:a>900?3:0,floors:a<38?1:0,front:-1,setback:0,model:false,big:a>900}
+    buildings.push(b);put(p,{p,x,z});n++
+  }
+  console.log(n,'bâtiments ajoutés des empreintes aériennes')
 }
 const lottery=seed=>()=>(seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
 for(const b of buildings){
@@ -321,9 +340,9 @@ for(const [lat,lon,girth,species] of await inventory(bounds)){
   const kind=/^(Picea|Pinus|Abies|Thuja|Larix|Tsuga|Juniperus)/.test(species)?1:/^(Malus|Syringa|Prunus|Amelanchier|Crataegus)/.test(species)?2:0
   trees.push({r:[dm(at[0]),dm(at[1]),Math.max(4,Math.min(90,Math.round(girth)||10)),kind],to})
 }
-// Independent cities keep no public inventory: their street trees are estimated,
+// Independent cities, and Saint-Laurent, are in no public inventory: their street trees are estimated,
 // one about every thirteen metres on each side.
-const apart=new Set(all.filter(s=>['Westmount','Hampstead','Côte-Saint-Luc','Montréal-Ouest','Mont-Royal'].includes(s.arrondissement)).map(s=>s.nom))
+const apart=new Set(all.filter(s=>['Westmount','Hampstead','Côte-Saint-Luc','Montréal-Ouest','Mont-Royal','Laval','Longueuil','Saint-Laurent'].includes(s.arrondissement)).map(s=>s.nom))
 for(const r of roads){
   if(r.cls<3||r.cls>4||!apart.has(owner(...r.at))||place(r.at,r.line)===null)continue
   const random=lottery((r.ends[0]%1e6*7919+r.ends[1]%1e6*31)%2147483647)

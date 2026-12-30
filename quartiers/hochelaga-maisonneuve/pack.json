@@ -1,0 +1,33 @@
+{
+  "id": "hochelaga-maisonneuve",
+  "nom": "Hochelaga-Maisonneuve",
+  "secteurs": [
+    "Préfontaine",
+    "Hochelaga",
+    "Maisonneuve"
+  ],
+  "departs": [
+    {
+      "nom": "Le Stade olympique",
+      "lieu": [
+        "Avenue Pierre-De Coubertin",
+        "Avenue De La Salle"
+      ]
+    },
+    {
+      "nom": "La rue Ontario",
+      "lieu": [
+        "Rue Ontario Est",
+        "Avenue Bourbonnière"
+      ]
+    }
+  ],
+  "auteurs": [
+    {
+      "github": "fbellame",
+      "modele": "claude-opus-5-6"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

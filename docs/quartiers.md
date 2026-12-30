@@ -5,7 +5,7 @@ Chaque quartier est un dossier. Ses rues, ses bâtiments et ses arbres viennent 
 ```
 ville/
   ville.json        repère commun, date des données, départ, métro
-  decoupage.json    les 91 secteurs de Montréal
+  decoupage.json    les 91 secteurs de Montréal, puis ceux de Laval et de Longueuil
   horizon.json      généré : relief de la montagne, tours vues de loin
 quartiers/<id>/
   pack.json         nom, secteurs, auteurs
@@ -33,7 +33,8 @@ Le jeu trouve le dossier tout seul : aucun fichier du moteur ni d'un autre quart
 - **Un seul repère.** Toutes les positions partent de l'origine et de la rotation de `ville.json`.
 - **Un seul propriétaire.** Un bâtiment ou un tronçon de rue appartient au secteur qui contient son milieu.
 - **Des carrefours communs.** Ils gardent leur numéro OpenStreetMap. Deux quartiers qui citent le même numéro partagent le carrefour, et leurs rues se raccordent.
-- **Les arbres absents.** Westmount, Hampstead, Côte-Saint-Luc, Montréal-Ouest et Mont-Royal n'ont pas d'inventaire public : le générateur y place des arbres de rue estimés.
+- **Hors de l'île.** Pont-Viau, Laval-des-Rapides et le Vieux-Longueuil (coupé au chemin de Chambly) suivent les limites d'OpenStreetMap. La liste est dans `tools/decoupage.mjs`. Là où OpenStreetMap n'a pas de maison, le générateur ajoute les empreintes aériennes de Microsoft, avec un étage estimé.
+- **Les arbres absents.** Westmount, Hampstead, Côte-Saint-Luc, Montréal-Ouest, Mont-Royal, Saint-Laurent, Laval et Longueuil ne sont pas dans l'inventaire public de Montréal : le générateur y place des arbres de rue estimés.
 - **La même date.** Tous les quartiers lisent OpenStreetMap à la date de `ville.json`. Pour la changer, il faut régénérer tous les quartiers. Les arbres viennent de l'inventaire municipal, qui n'est pas daté.
 - **La lisière.** Chaque quartier garde aussi ce qui se voit jusqu'à 170 m après sa limite, classé par secteur voisin. Le jeu l'ignore dès que ce voisin est installé. Une barrière ferme les rues qui mènent à un quartier absent.
 

@@ -194,7 +194,8 @@ export function metroView(){
         for(let i=0;i<9;i++)for(let j=0;j<4;j++)if(r()<.8)B.add(x,DECK+1.1+j*.38,z+(i-4)*.38,.05+r()*.06,.35,.35,tones[Math.floor(r()*5)])
       }
       const way=label('Direction  '+ends[k],768,96,st.line.color,st.line.ink,.58)
-      for(let z=z0+18;z<z1-8;z+=34)for(const f of [0,Math.PI]){card(way,2.6,.33,c+k*4.1,DECK+3.3,z+(f?-.04:.04),f);B.add(c+k*4.1,DECK+3.3,z,2.66,.37,.06,INK)}
+      // Not above the stairs: one would walk through it.
+      for(let z=z0+18;z<z1-8;z+=34)if(!st.halls.some(h=>z>Math.min(h.foot,h.dir>0?h.z1:h.z0)-.3&&z<Math.max(h.foot,h.dir>0?h.z1:h.z0)+.3))for(const f of [0,Math.PI]){card(way,2.6,.33,c+k*4.1,DECK+3.3,z+(f?-.04:.04),f);B.add(c+k*4.1,DECK+3.3,z,2.66,.37,.06,INK)}
     }
     // Signs to the other line: over the mouths of the corridors, on both sides.
     // Corridors from the platforms go down, those from the halls go up.

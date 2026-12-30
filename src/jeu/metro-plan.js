@@ -15,7 +15,13 @@ const COATS={
   'Jarry':[0xbfa36a,0x2f7f86,0x9a9489,1],'Crémazie':[0x9a5b45,0x4d6b4f,0x8f8a82,0],
   'Côte-des-Neiges':[0xa4583c,0xe7c25c,0x918b82,0],'Université-de-Montréal':[0xc0824e,0x2f5f86,0x9a9288,0],
   'Atwater':[0xc4c6bd,0x3f7d5a,0x96978f,1],'Guy-Concordia':[0xcfc3a6,0x9a3a30,0x9b958a,1],'Peel':[0xb9bdbf,0xd9702c,0x8c8f91,2],'McGill':[0xd1c9b4,0x2d4f73,0x9c978c,1],
-  'Place-des-Arts':[0xb5b0a6,0xc8452f,0x8e8b86,2],'Saint-Laurent':[0xa9694a,0xe3b23c,0x928b82,0],'Beaudry':[0xc7a14f,0x6d4c8a,0x99938a,1],'Papineau':[0xb8895c,0x7a3b2a,0x979087,0],'Frontenac':[0xc07a45,0x31597f,0x968f86,0]
+  'Place-des-Arts':[0xb5b0a6,0xc8452f,0x8e8b86,2],'Saint-Laurent':[0xa9694a,0xe3b23c,0x928b82,0],'Beaudry':[0xc7a14f,0x6d4c8a,0x99938a,1],'Papineau':[0xb8895c,0x7a3b2a,0x979087,0],'Frontenac':[0xc07a45,0x31597f,0x968f86,0],
+  'Côte-Vertu':[0xb8bab2,0x3f7d5a,0x92938e,2],'Du Collège':[0xb0693f,0xe3b23c,0x958c83,0],'Sauvé':[0xc4a06a,0x7a3b2a,0x9a9288,1],'Henri-Bourassa':[0xcbc4b2,0xd9702c,0x99958c,2],
+  'Cartier':[0xb9b1a0,0x2f7f86,0x938f87,2],'De La Concorde':[0xa9643f,0x3f6f9a,0x8f8982,0],'Montmorency':[0xb3b7b8,0xc8452f,0x8c9092,2],
+  'D’Iberville':[0xc9a878,0xb0355a,0x99938a,1],'Saint-Michel':[0xb0784c,0x2d6f9a,0x938c84,0],
+  'Préfontaine':[0xd3cdbd,0xc8452f,0x9d9990,2],'Joliette':[0xa65a3d,0xd9a23c,0x8f8780,0],'Pie-IX':[0xc6c3ba,0x2d5f8a,0x97958f,2],'Viau':[0xbf9c62,0x3f7d5a,0x99938a,1],
+  'Assomption':[0xc9b48c,0xb5432f,0x9a958b,1],'Cadillac':[0xadb0ab,0xd98a2b,0x8b8d8a,2],'Langelier':[0xb47a48,0x5c3d2a,0x958d84,0],'Radisson':[0xb5b6b4,0x31597f,0x8d8e8d,2],'Honoré-Beaugrand':[0xc58a52,0x2f7f86,0x989087,0],
+  'Jean-Drapeau':[0xbdb9ae,0xf2c52d,0x928f88,2],'Longueuil–Université-de-Sherbrooke':[0xc7c0ae,0x2f8a56,0x98948b,1]
 }
 // Where several doors open side by side, spread them out, in order.
 function spread(list,gap,lo,hi){
@@ -25,6 +31,8 @@ function spread(list,gap,lo,hi){
 export function lay({nom,portes},dy){
   const [wall,trim,ceiling,tile]=COATS[nom]||[0xb9b3a4,0x2f7f86,0x9b9890,0],rooms=[],flights=[],doors=[],street=-dy
   const list=portes.map(([name,x,z,nx,nz,u,v])=>({name,x,z,nx,nz,u,v})),vs=list.map(d=>d.v)
+  // Stairs lengthen with the climb: the Yellow line runs far below the street.
+  const run=street>10?18:12,both=run*2+3
   // One hall, or one towards each end when doors are far apart.
   const mean=a=>a.reduce((s,v)=>s+v,0)/a.length,mid=(Math.min(...vs)+Math.max(...vs))/2,two=Math.max(...vs)-Math.min(...vs)>60
   const groups=two?[list.filter(d=>d.v<=mid),list.filter(d=>d.v>mid)]:[list],halls=[]
@@ -45,14 +53,14 @@ export function lay({nom,portes},dy){
         const reach=start=>{if(start>WALL+.5)box(WALL,t-2,start,t+2,HALL);return start>WALL+.5?start:WALL}
         if(street<1){
           const a=reach(far-ROOM/2-10.8);stairs(a,a+10.8,t-2,t+2,HALL,street);room=box(a+10.8,t-4,a+10.8+ROOM,t+4,street);side=k>0?'e':'w'
-        }else if(far<36){
+        }else if(far<both+9){
           // Deep under a door close by: up, then back.
-          const h=HALL+(street-HALL)/2,b=WALL+12
+          const h=HALL+(street-HALL)/2,b=WALL+run
           stairs(WALL,b,t-4.2,t-.2,HALL,h);box(b,t-4.2,b+3.4,t+4.2,h);stairs(WALL,b,t+.2,t+4.2,street,h)
           room=box(WALL-ROOM,t-4.2,WALL,t+4.2,street);side=k>0?'w':'e'
         }else{
-          const a=reach(far-ROOM/2-27),h=HALL+(street-HALL)/2
-          stairs(a,a+12,t-2,t+2,HALL,h);box(a+12,t-2,a+15,t+2,h);stairs(a+15,a+27,t-2,t+2,h,street);room=box(a+27,t-4,a+27+ROOM,t+4,street);side=k>0?'e':'w'
+          const a=reach(far-ROOM/2-both),h=HALL+(street-HALL)/2
+          stairs(a,a+run,t-2,t+2,HALL,h);box(a+run,t-2,a+run+3,t+2,h);stairs(a+run+3,a+both,t-2,t+2,h,street);room=box(a+both,t-4,a+both+ROOM,t+4,street);side=k>0?'e':'w'
         }
         doors.push([d.name,d.x,d.z,d.nx,d.nz,room,side,t])
       }

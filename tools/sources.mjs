@@ -4,6 +4,7 @@ import {Readable} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
 import {createInterface} from 'node:readline'
 import {createReadStream} from 'node:fs'
+import {createGunzip} from 'node:zlib'
 
 const CACHE=new URL('../.cache/',import.meta.url)
 const AGENT={'user-agent':'montreal-vice-map/1.0'}
@@ -60,21 +61,35 @@ export async function osm(tileWanted,[south,west,north,east],date){
   return [...found.values()].sort((a,b)=>a.type<b.type?-1:a.type>b.type?1:a.id-b.id)
 }
 
-// Metro tracks, stops and entrances of the whole island, in one request.
-export async function subway(date){
-  const file=new URL('metro-'+date.slice(0,10)+'.json',CACHE)
-  if(!existsSync(file)){
-    const at='(45.44,-73.69,45.59,-73.53)',data='[out:json][timeout:90][date:"'+date+'"];('+['way[railway=subway]','node[railway=subway_entrance]','nwr[station=subway]','node[railway=stop]'].map(q=>q+at+';').join('')+');out body geom;'
-    for(let tries=0;;tries++){
-      try{
-        const r=await fetch('https://'+SERVERS[tries%SERVERS.length]+'/api/interpreter',{method:'POST',headers:{...AGENT,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({data}),signal:AbortSignal.timeout(100000)}),text=await r.text()
-        const answer=r.ok&&text.startsWith('{')?JSON.parse(text):null;if(!answer||answer.remark||!answer.elements.length)throw Error(answer?.remark||r.status)
-        mkdirSync(CACHE,{recursive:true});writeFileSync(file,text);break
-      }catch(e){if(tries===8)throw e}
-      await pause(1500*(tries+1))
-    }
+async function ask(name,data){
+  const file=new URL(name,CACHE)
+  if(!existsSync(file))for(let tries=0;;tries++){
+    try{
+      const r=await fetch('https://'+SERVERS[tries%SERVERS.length]+'/api/interpreter',{method:'POST',headers:{...AGENT,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({data}),signal:AbortSignal.timeout(100000)}),text=await r.text()
+      const answer=r.ok&&text.startsWith('{')?JSON.parse(text):null;if(!answer||answer.remark||!answer.elements.length)throw Error(answer?.remark||r.status)
+      mkdirSync(CACHE,{recursive:true});writeFileSync(file,text);break
+    }catch(e){if(tries===8)throw e}
+    await pause(1500*(tries+1))
   }
   return JSON.parse(readFileSync(file)).elements
+}
+// Limits of former towns around the island, by their OpenStreetMap relation.
+export const towns=(ids,date)=>ask('villes-'+ids.join('-')+'-'+date.slice(0,10)+'.json','[out:json][timeout:90][date:"'+date+'"];relation(id:'+ids.join()+');out geom;')
+
+// Metro tracks, stops and entrances of the whole network, in one request.
+export const subway=date=>ask('reseau-'+date.slice(0,10)+'.json','[out:json][timeout:90][date:"'+date+'"];('+['way[railway=subway]','node[railway=subway_entrance]','nwr[station=subway]','node[railway=stop]'].map(q=>q+'(45.44,-73.76,45.62,-73.49);').join('')+');out body geom;')
+
+// Building outlines seen from the air by Microsoft (ODbL), for towns that
+// OpenStreetMap has hardly drawn: lists of [longitude, latitude].
+const OUTLINES='https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Canada/quadkey=030230333/part-00179-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz'
+export async function outlines([south,west,north,east]){
+  const file=await download(OUTLINES,'empreintes-microsoft-2026-02-03.gz'),list=[]
+  for await(const line of createInterface({input:createReadStream(file).pipe(createGunzip())})){
+    if(!line)continue
+    const p=JSON.parse(line).geometry.coordinates[0],[lon,lat]=p[0]
+    if(lat>south&&lat<north&&lon>west&&lon<east)list.push(p)
+  }
+  return list
 }
 
 // From the province's own grid (NAD83, MTM zone 8), in metres, to degrees.

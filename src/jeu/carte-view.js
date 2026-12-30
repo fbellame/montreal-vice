@@ -2,7 +2,7 @@
 import {route} from './city.js'
 import {dist} from './game.js'
 import {stops} from './carte.js'
-import {atlas,camera,el,face,frame,mapPoint,points,showCity,widest} from './hud.js'
+import {atlas,camera,el,face,frame,mapPoint,points,stands,showCity,widest} from './hud.js'
 
 export function carte({game,close,dev}){
   let list=[],at=0,picked=null,goal=null
@@ -53,7 +53,7 @@ export function carte({game,close,dev}){
   // A finger on the map: a face, a place with a name, or any street.
   function touch(e){
     if(game.jobs.active||game.jobs.taxi)return
-    const p=mapPoint(e),q=points(game,camera.s>.9).map(o=>({o,d:dist(o,p)*camera.s})).filter(o=>o.d<24).sort((a,b)=>a.d-b.d||!!b.o.mission-!!a.o.mission)[0]?.o
+    const p=mapPoint(e),q=[...points(game,camera.s>.9),...camera.s>.3?stands():[]].map(o=>({o,d:dist(o,p)*camera.s})).filter(o=>o.d<24).sort((a,b)=>a.d-b.d||!!a.o.bixi-!!b.o.bixi||!!b.o.mission-!!a.o.mission)[0]?.o
     const i=q?.mission?list.findIndex(s=>s.mission===q.mission):q?.home?list.findIndex(s=>s.kind==='home'):-1
     if(i>=0){at=i;show();return}
     const r=game.snap(q||p);if(!r){game.message('Hors de la ville jouable','warn');return}

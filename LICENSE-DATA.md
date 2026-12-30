@@ -8,6 +8,8 @@ Le code, les missions et les décors originaux sont sous [MIT-0](LICENSE). Les d
 | Positions tirées d'OpenStreetMap dans `src/jeu/gas.js`, `src/jeu/metro.js`, `ville/ville.json`, `ville/metro.json` et `ville/horizon.json` | Idem | ODbL 1.0 | Idem |
 | Arbres publics, dans les `decor.json` | [Ville de Montréal](https://donnees.montreal.ca/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr) | Citer la source |
 | Découpage en quartiers de référence : `ville/decoupage.json`, et `limites` dans les `rues.json` | [Ville de Montréal](https://donnees.montreal.ca/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr) | Citer la source |
+| Bâtiments absents d'OpenStreetMap à Laval et à Longueuil, dans leurs `decor.json` | [Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), Microsoft | ODbL 1.0 | Idem |
+| Secteurs de Laval et de Longueuil, dans les mêmes fichiers | © les contributeurs d'OpenStreetMap | ODbL 1.0 | Idem |
 
 `tools/quartier.mjs` et `tools/decoupage.mjs` ont simplifié, tourné et compacté ces données.
 

@@ -11,13 +11,14 @@ const {buildings,roads,pushDisc,indoors,nearestRoad,beyond,LIMIT,clamp}=city
 
 // In the order trains call at them, towards the end 1 of each line.
 const WANTED={
-  orange:{ref:'2',avant:['De La Savane','Namur','Plamondon','Côte-Sainte-Catherine','Snowdon','Villa-Maria','Vendôme','Place Saint-Henri','Lionel-Groulx','Georges-Vanier','Lucien-L\'Allier','Bonaventure','Square-Victoria-OACI','Place d’Armes','Champ-de-Mars'],apres:['Jarry','Crémazie']},
-  bleue:{ref:'5',avant:['Snowdon','Côte-des-Neiges','Université-de-Montréal'],apres:[]},
-  verte:{ref:'1',avant:['Angrignon','Monk','Jolicoeur','Verdun','De l\'Église','LaSalle','Charlevoix','Lionel-Groulx','Atwater','Guy-Concordia','Peel','McGill','Place-des-Arts','Saint-Laurent'],apres:['Beaudry','Papineau','Frontenac']}
+  orange:{ref:'2',avant:['Côte-Vertu','Du Collège','De La Savane','Namur','Plamondon','Côte-Sainte-Catherine','Snowdon','Villa-Maria','Vendôme','Place Saint-Henri','Lionel-Groulx','Georges-Vanier','Lucien-L\'Allier','Bonaventure','Square-Victoria-OACI','Place d’Armes','Champ-de-Mars'],apres:['Jarry','Crémazie','Sauvé','Henri-Bourassa','Cartier','De la Concorde','Montmorency']},
+  bleue:{ref:'5',avant:['Snowdon','Côte-des-Neiges','Université-de-Montréal'],apres:['D’Iberville','Saint-Michel']},
+  verte:{ref:'1',avant:['Angrignon','Monk','Jolicoeur','Verdun','De l\'Église','LaSalle','Charlevoix','Lionel-Groulx','Atwater','Guy-Concordia','Peel','McGill','Place-des-Arts','Saint-Laurent'],apres:['Beaudry','Papineau','Frontenac','Préfontaine','Joliette','Pie-IX','Viau','Assomption','Cadillac','Langelier','Radisson','Honoré-Beaugrand']},
+  jaune:{ref:'4',avant:['Longueuil–Université-de-Sherbrooke','Jean-Drapeau'],apres:[]}
 }
 // Metres of city between which the hand-drawn part of each line runs.
-const HAND={orange:[[-38.8,2607.2],[-65,-3400]],bleue:[[-3013,-1058],null],verte:[[-250.1,2002.8],[385,1991.1]]}
-const NAMES={'De l\'Église':'De l’Église','Place Saint-Henri':'Place-Saint-Henri','Place d’Armes':'Place-d’Armes','Lucien-L\'Allier':'Lucien-L’Allier'}
+const HAND={orange:[[-38.8,2607.2],[-65,-3400]],bleue:[[-3013,-1058],[1160,-2976]],verte:[[-250.1,2002.8],[385,1991.1]],jaune:[[-41.6,2841.4],null]}
+const NAMES={'De la Concorde':'De La Concorde','De l\'Église':'De l’Église','Place Saint-Henri':'Place-Saint-Henri','Place d’Armes':'Place-d’Armes','Lucien-L\'Allier':'Lucien-L’Allier'}
 const SPAN=95,EASE=150,TAIL=650
 const r1=v=>Math.round(v*10)/10,r3=v=>Math.round(v*1000)/1000,hypot=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const els=await subway(ville.date),spot=e=>e.lat?project(e.lat,e.lon):project((e.bounds.minlat+e.bounds.maxlat)/2,(e.bounds.minlon+e.bounds.maxlon)/2)
@@ -36,8 +37,13 @@ function middle(ref,east){
   chains.sort((a,b)=>long(b)-long(a));const main=even(chains[0]),rest=chains.slice(1).flatMap(even)
   if(east(main[0])>east(main.at(-1)))main.reverse()
   // Behind a terminus only yards go on: draw them as one straight tunnel.
-  const [a,b]=[main[0],main[25]],l=hypot(a,b);main.unshift(...Array.from({length:TAIL/2},(_,i)=>{const d=(TAIL/2-i)*2/l;return [a[0]+(a[0]-b[0])*d,a[1]+(a[1]-b[1])*d]}))
-  return main.map(p=>{let q=null,d=9;for(const o of rest){const e=Math.hypot(o[0]-p[0],o[1]-p[1]);if(e<d){d=e;q=o}}return q?[(p[0]+q[0])/2,(p[1]+q[1])/2]:p})
+  const tail=(a,b)=>{const l=hypot(a,b);return Array.from({length:TAIL/2},(_,i)=>{const d=(i+1)*2/l;return [a[0]+(a[0]-b[0])*d,a[1]+(a[1]-b[1])*d]})}
+  main.unshift(...tail(main[0],main[25]).reverse());main.push(...tail(main.at(-1),main.at(-26)))
+  const lean=main.map(p=>{let q=null,d=9;for(const o of rest){const e=Math.hypot(o[0]-p[0],o[1]-p[1]);if(e<d){d=e;q=o}}return q?[(q[0]-p[0])/2,(q[1]-p[1])/2]:[0,0]})
+  // Where a third track joins, the middle would jump: ease it over eighty metres,
+  // away from stations, which keep their surveyed place.
+  const halts=els.filter(e=>e.tags?.railway==='stop').map(spot),near=main.map(()=>false);lean.forEach((q,i)=>{if(i&&hypot(q,lean[i-1])>.6&&!halts.some(h=>hypot(h,main[i])<180))for(let k=i-40;k<i+40;k++)if(near[k]!==undefined)near[k]=true})
+  return main.map((p,i)=>{const w=near[i]?lean.slice(Math.max(0,i-20),i+21):[lean[i]];return [0,1].map(k=>p[k]+w.reduce((s,q)=>s+q[k],0)/w.length)})
 }
 const near=(track,p)=>track.reduce((b,q,i)=>hypot(q,p)<hypot(track[b],p)?i:b,0)
 
@@ -79,11 +85,11 @@ function facade([x,z]){
   }
   return null
 }
-const streets=o=>{const p={x:o.x+o.nx*3,z:o.z+o.nz*3},d=new Map();for(const r of roads)if(r.name&&r.cls<5&&!r.name.startsWith('Autoroute')){const e=city.nearestOn(r,p);if(e<140&&e<(d.get(r.name)??1e9))d.set(r.name,e)}return [...d].sort((a,b)=>a[1]-b[1]).map(q=>q[0])}
+const streets=(o,reach=140)=>{const p={x:o.x+o.nx*3,z:o.z+o.nz*3},d=new Map();for(const r of roads)if(r.name&&r.cls<5&&!r.name.startsWith('Autoroute')){const e=city.nearestOn(r,p);if(e<reach&&e<(d.get(r.name)??1e9))d.set(r.name,e)}const bare=n=>n.replace(/[\s-]/g,''),list=[...d].sort((a,b)=>a[1]-b[1]).map(q=>q[0]).filter((n,i,l)=>l.findIndex(o=>bare(o)===bare(n))===i);return list.length||reach>500?list:streets(o,reach*2)}
 
 const out={voies:{},stations:[]},given=new Set()
 for(const [id,{ref,avant,apres}] of Object.entries(WANTED)){
-  const track=middle(ref,id==='orange'?q=>-q[1]+(q[0]<-1000?-1e5+q[0]*-0:0):q=>q[0]);const hand=HAND[id]
+  const track=middle(ref,id==='orange'?q=>-q[1]+(q[0]<-1000?-1e5+q[0]*-0:0):id==='jaune'?q=>-q[0]:q=>q[0]);const hand=HAND[id]
   const all=[...avant,...apres].map(nom=>{
     const e=els.find(e=>e.tags?.station==='subway'&&e.tags.name?.replace(/^Station /,'')===nom);if(!e)throw Error('Station inconnue : '+nom)
     const c=spot(e),stops=els.filter(e=>e.tags?.railway==='stop'&&e.tags.name===nom).map(spot).filter(p=>hypot(p,track[near(track,p)])<4)
