@@ -50,3 +50,5 @@ for(const [lines,wide] of [[paths,()=>1.6],[cycle.map(c=>Object.assign(c.p,{wide
 const off=({a,b},x,z)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)}
 // Would one sink here? Streets carry their sidewalks along, as painted.
 export const wet=(x,z)=>water(x,z)&&!decks.at(x,z).some(d=>off(d,x,z)<d.w)&&![...roadsNear(x,z,16)].some(r=>nearestOn(r,{x,z})<r.width/2+(r.cls===5?.3:2.3))
+// Is there water, or a shore, within some twenty metres? Quick, to skip most streets.
+export function shoreline(x,z){for(const _ of shores.near(x,z,20))return true;return water(x,z)}

@@ -4,7 +4,8 @@ import {glow as halo} from '../art.js'
 import {clearance,delta,clamp,dist,bearing,quartierAt,onArrival,onDeparture} from './city.js'
 import {treasures} from './missions.js'
 import {ground,land} from './ground.js'
-import {show} from './tuiles.js'
+import {show,scatter,tile} from './tuiles.js'
+import {guards} from './garde-corps.js'
 import {structures} from './passes.js'
 import {level,roofed} from './levels.js'
 import {buildChunk,porches,CHUNK,Boxes,cube,plain} from './buildings.js'
@@ -64,6 +65,12 @@ export function view(game){
   onArrival(function*(q){
     const fixed=new T.Group(),D={fixed,shells:new Map(),fine:new Map(),props:new Map()}
     D.tiles=yield* ground(q,fixed)
+    const iron=new Boxes()
+    for(const {x,z,a,l,from} of guards.get(q)||[]){
+      for(const [y,h] of [[1.08,.08],[.72,.045],[.4,.045]])iron.add(x,y,z,l+.04,h,h,0x3a4a44,a)
+      iron.add(from.x,.54,from.z,.08,1.08,.08,0x3a4a44,a)
+    }
+    D.tiles.push(...scatter(iron,300,o=>{const m=o.mesh(plain);fixed.add(m);return tile(m,450)}));yield
     D.by=inventory(q);yield
     D.chunks=split(q.buildings,CHUNK);D.spots=split(q.buildings,SMALL)
     D.cells=[...D.by.keys].map(k=>{const [i,j]=k.split(',').map(Number);return {k,x:i*CHUNK+half,z:j*CHUNK+half}});yield

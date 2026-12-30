@@ -1,8 +1,9 @@
 // The ground, painted bottom to top without depth so that streets meet cleanly
 // at any angle. Each district brings its own coats; since every district lays
 // its asphalt at the same moment, a street shows no seam where two of them meet.
+import {far} from './garde-corps.js'
 import * as T from 'three'
-import {looks,areas,paths,roads,rails,nodes,along,holes,generator,dist,distanceTo,extent} from './city.js'
+import {looks,areas,paths,roads,rails,nodes,along,holes,generator,dist,extent} from './city.js'
 import {roadLevel,passOf,passes} from './levels.js'
 import {trim,markings} from './cycling.js'
 import {surface} from './materials.js'
@@ -86,9 +87,8 @@ export function land(scene){
   const blue=coat();blue.pen(WATER,0x3f8f9b);for(const a of areas)if(a.kind===5)blue.fill(a.p,a.holes)
   const sea=blue.mesh(-7.95);sea.frustumCulled=false;scene.add(sea)
   // So do the few streets, like the Victoria bridge, that go far from their district.
-  const long=roads.filter(r=>r.cls<5&&r.length>700&&r.p.some(o=>distanceTo(r.q,o)>900))
   for(const [type,hex,more,order,reach] of [[CONCRETE,0xb9b4aa,4.4,-7,FAR],[PAINT,0xd8d4ca,.34,-6.5,EDGE],[ASPHALT,0x4b4b50,0,-6,FAR]]){
-    const c=coat();c.pen(type,hex);for(const r of long){c.at(...middle(r));c.ribbon(r.p,r.width+more)}
+    const c=coat();c.pen(type,hex);for(const r of far){c.at(...middle(r));c.ribbon(r.p,r.width+more)}
     for(const t of c.tiles(order,reach)){scene.add(t.mesh);seen.push(t)}
   }
   // Ballast, then ties. The steel itself is solid, see passes.js.
