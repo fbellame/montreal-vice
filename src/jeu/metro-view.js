@@ -7,7 +7,7 @@ import {generator,delta} from './city.js'
 import {env,noise} from './materials.js'
 import {plate} from './props.js'
 import {crowd} from './fleet.js'
-import {stations,entrances,track,at,ends,CARS,CAR,DOORS,DOOR,HALL,DECK,BED,TOP,LOW,EDGE,BACK,LANE,RUN,SIDE} from './metro.js'
+import {stations,entrances,lines,turned,at,LENGTH,CAR,DOORS,DOOR,HALL,DECK,BED,TOP,LOW,EDGE,BACK,LANE,RUN,SIDE} from './metro.js'
 
 const BLUE=0x0a5fb4,STEEL=0xa9adb0,INK=0x1b1d20,PALE=0xe9e7e0
 const label=(text,w=512,h=96,back='#15171a',front='#fff',size=.6)=>plate(text,w,h,(x,W,H)=>{x.fillStyle=back;x.fillRect(0,0,W,H);x.fillStyle=front;x.font='600 '+Math.round(H*size)+'px "Barlow Condensed"';x.textAlign='center';x.textBaseline='middle';x.fillText(text,W/2,H*.53,W-24)})
@@ -41,19 +41,19 @@ export function metroDetails(scene,entrances){
 }
 
 // ——— Light underground: rows of lamps in the stations, pools in the tunnel
-function paint(color='',{options={},tunnel=false}={}){
+function paint(color='',{options={},tunnel=''}={}){
   const m=new T.MeshBasicMaterial({fog:false,...options})
   m.onBeforeCompile=s=>{
-    s.vertexShader='varying vec3 vWorld,vN;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+    s.vertexShader='varying vec3 vWorld,vOwn,vN;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
       vec4 wp=vec4(transformed,1.);vec3 wn=normal;
       #ifdef USE_INSTANCING
         mat3 im=mat3(instanceMatrix);wn/=vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2]));wn=im*wn;wp=instanceMatrix*wp;
       #endif
-      vWorld=(modelMatrix*wp).xyz;vN=mat3(modelMatrix)*wn;`)
-    s.fragmentShader='varying vec3 vWorld,vN;\n'+noise+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      vec3 n=normalize(vN),p=vWorld;float away=length(p-cameraPosition),fine=1.-smoothstep(5.,22.,away),shine=0.;
+      vOwn=wp.xyz;vWorld=(modelMatrix*wp).xyz;vN=wn;`)
+    s.fragmentShader='varying vec3 vWorld,vOwn,vN;\n'+noise+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec3 n=normalize(vN),p=vOwn;float away=length(vWorld-cameraPosition),fine=1.-smoothstep(5.,22.,away),shine=0.;
       ${color}
-      ${tunnel?`float l=mod(p.z,18.)-9.;l=9.-abs(l);float pool=exp(-l*l*.05)*(.35+.65*smoothstep(-13.5,-10.,p.y));
+      ${tunnel?`float l=mod(${tunnel},18.)-9.;l=9.-abs(l);float pool=exp(-l*l*.05)*(.35+.65*smoothstep(-13.5,-10.,p.y));
       diffuseColor.rgb*=(.07+.5*pool+.17/(1.+away*away*.06))*vec3(1.,.93,.8);diffuseColor.rgb*=1.-.75*smoothstep(50.,190.,away);`
       :`float row=.5+.5*cos(p.z*2.0944);diffuseColor.rgb*=(.7+.2*n.y+.06*abs(n.x))*(.88+.17*row)*vec3(1.03,1.,.95);diffuseColor.rgb+=shine*row*.09;`}`)
   }
@@ -76,20 +76,21 @@ export function metroView(){
 
   // ——— Stations
   const groups=stations.map(st=>{
-    const G=new T.Group(),W=new Boxes(),B=new Boxes(),L=new Boxes(),V=new Boxes(),D=new Boxes(),r=generator(st.id*71+3),{c,z0,z1}=st
+    const G=new T.Group(),W=new Boxes(),B=new Boxes(),L=new Boxes(),V=new Boxes(),D=new Boxes(),r=generator(st.id*71+3),{c,z0,z1,line:{ends,cars}}=st
+    G.position.set(st.px,st.dy,st.pz);G.rotation.y=-st.a
     const span=(x0,y0,z0,x1,y1,z1,color,to=W)=>to.add((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,Math.abs(x1-x0),y1-y0,Math.abs(z1-z0),color)
     const card=(map,w,h,x,y,z,ry)=>{const m=new T.Mesh(face,new T.MeshBasicMaterial({map}));m.scale.set(w,h,1);m.position.set(x,y,z);m.rotation.y=ry;G.add(m)}
     const names=label(st.name.toUpperCase(),1024,128),FLOOR=0x8d8b86
     const near=(q,x,z)=>q.axis?q.y0+(q.y1-q.y0)*(q.axis==='x'?(x-q.x0)/(q.x1-q.x0):(z-q.z0)/(q.z1-q.z0)):q.y0
 
     // Rooms, corridors and flights: walls wherever no neighbour continues the floor.
-    const zones=st.zones.filter(q=>['room','flight','hall'].includes(q.kind))
+    const zones=st.zones.filter(q=>['room','flight','hall'].includes(q.kind)),around=st.parts.flatMap(o=>o.zones.filter(q=>q.kind!=='steps').map(q=>o===st?q:turned(q,o,st)))
     for(const q of zones){
       const lo=Math.min(q.y0,q.y1),hi=Math.max(q.y0,q.y1),t=.16
       for(const [flatX,edge,out] of [[true,q.z0,-1],[true,q.z1,1],[false,q.x0,-1],[false,q.x1,1]]){
         const a=flatX?q.x0:q.z0,b=flatX?q.x1:q.z1,cuts=[]
         const open=q.kind==='hall'&&flatX&&st.halls.some(h=>out===h.dir&&edge===(h.dir>0?h.z1:h.z0));if(open)continue
-        for(const o of zones){
+        for(const o of around){
           if(o===q)continue
           const e=edge+out*.02,[u,v,m,n]=flatX?[o.x0,o.x1,o.z0,o.z1]:[o.z0,o.z1,o.x0,o.x1]
           if(e<m||e>n)continue
@@ -123,12 +124,21 @@ export function metroView(){
     }
 
     // The two platforms, their walls, and the vault: high by the stairs, low elsewhere.
+    // Corridors that open straight on a platform, by side.
+    const mouths=k=>around.filter(q=>q.kind==='room'&&Math.abs(q.y0-DECK)<.1&&Math.abs((k>0?q.x0:q.x1)-c-k*BACK)<.05)
+    const clear=(k,z,r)=>!mouths(k).some(q=>z>q.z0-r&&z<q.z1+r)
     const high=st.halls.map(h=>h.dir>0?[Math.max(z0,h.z0),h.foot+3]:[h.foot-3,Math.min(z1,h.z1)])
     const cut=[];{let z=z0;for(const [a,b] of high.slice().sort((m,n)=>m[0]-n[0])){if(a>z)cut.push([z,a,LOW]);cut.push([a,b,TOP]);z=b}if(z<z1)cut.push([z,z1,LOW])}
     for(const [a,b,y] of cut){
       span(c-BACK,y,a,c+BACK,y+.25,b,st.ceiling)
       for(const k of [-1,1]){
-        span(c+k*BACK,DECK,a,c+k*(BACK+.2),y,b,st.wall);span(c+k*(BACK-.015),DECK,a,c+k*BACK,DECK+.16,b,INK,B);span(c+k*(BACK-.015),DECK+3.1,a,c+k*BACK,DECK+3.35,b,st.trim,B)
+        let from=a
+        for(const q of [...mouths(k).filter(q=>q.z0>=a&&q.z1<=b).sort((m,n)=>m.z0-n.z0),{z0:b,z1:b}]){
+          if(q.z0>from){span(c+k*BACK,DECK,from,c+k*(BACK+.2),y,q.z0,st.wall);span(c+k*(BACK-.015),DECK,from,c+k*BACK,DECK+.16,q.z0,INK,B)}
+          if(q.z1>q.z0)span(c+k*BACK,DECK+q.h,q.z0,c+k*(BACK+.2),y,q.z1,st.wall)
+          from=q.z1
+        }
+        span(c+k*(BACK-.015),DECK+3.1,a,c+k*BACK,DECK+3.35,b,st.trim,B)
       }
       // Over the platforms the lamps hang at one height, under decks and vaults alike.
       for(let z=Math.ceil(a/3)*3;z<b;z+=3)for(const k of [-1,1]){
@@ -153,7 +163,12 @@ export function metroView(){
         const w=label((k*h.dir<0?'Quai  '+ends[k]+'  →':'←  Quai  '+ends[k]),768,96,'#f3b23a','#15171a',.56);card(w,3.1,.39,c+k*4.1,HALL+2.75,lip-h.dir*.4,h.dir>0?Math.PI:0)
       }
       // Ticket booth and gates.
-      const [bx0,bz0,bx1,bz1]=st.booth
+      if(h.plain){
+        // No gates between two lines: only which one is ahead.
+        card(label(st.line.name.toUpperCase()+'  ·  '+ends[1]+'  /  '+ends[-1],1024,96,st.line.color,st.line.ink,.56),7,.62,c,HALL+2.9,h.dir>0?h.z0+.03:h.z1-.03,h.dir>0?0:Math.PI)
+        continue
+      }
+      const [bx0,bz0,bx1,bz1]=h.booth
       span(bx0,HALL,bz0,bx1,HALL+1,bz1,st.trim,B);span(bx0,HALL+2.2,bz0,bx1,HALL+2.5,bz1,INK,B);V.add(c,HALL+1.6,h.dir>0?bz1:bz0,4,1.2,.03,0xffffff)
       for(const x of [bx0+.05,bx1-.05])for(const z of [bz0+.05,bz1-.05])B.add(x,HALL+1.6,z,.09,1.2,.09,INK)
       for(let i=-6;i<=6;i++){B.add(c+i*1.2,HALL+.48,h.gates,.22,.96,1.15,0x3b4045);B.add(c+i*1.2,HALL+.99,h.gates,.24,.05,1.2,STEEL);L.add(c+i*1.2,HALL+1.03,h.gates-h.dir*.4,.12,.03,.16,i%3?0x5fe08a:0x4db4ff)}
@@ -170,42 +185,50 @@ export function metroView(){
       span(c+k*EDGE,BED,z0,c+k*BACK,DECK,z1,FLOOR);span(c+k*EDGE,DECK,z0,c+k*(EDGE+.5),DECK+.006,z1,0xe5bd3c,B);span(c+k*(EDGE-.03),DECK-.14,z0,c+k*EDGE,DECK,z1,PALE,B)
       for(const o of [-.98,.98]){span(c+k*SIDE+o-.14,BED,z0,c+k*SIDE+o+.14,BED+.16,z1,0x77736c,B);span(c+k*SIDE+o*.73-.03,BED,z0,c+k*SIDE+o*.73+.03,BED+.13,z1,0x9a9b9c,B)}
       // Marks on the floor where the doors stop.
-      for(let n=0;n<CARS;n++)for(const d of DOORS){const z=(z0+z1)/2+(n-(CARS-1)/2)*CAR+d;span(c+k*(EDGE+.55),DECK,z-DOOR,c+k*(EDGE+1.25),DECK+.008,z+DOOR,0x2f6fae,B)}
+      for(let n=0;n<cars;n++)for(const d of DOORS){const z=(z0+z1)/2+(n-(cars-1)/2)*CAR+d;span(c+k*(EDGE+.55),DECK,z-DOOR,c+k*(EDGE+1.25),DECK+.008,z+DOOR,0x2f6fae,B)}
       const ry=k>0?-Math.PI/2:Math.PI/2,x=c+k*(BACK-.03)
-      for(let z=z0+9,i=0;z<z1-5;z+=13.5,i++)card(names,3.6,.45,x,DECK+2.45,z,ry)
+      for(let z=z0+9;z<z1-5;z+=13.5)if(clear(k,z,2))card(names,3.6,.45,x,DECK+2.45,z,ry)
       const tones=[st.trim,st.ceiling,PALE,0x2f5f86,0xd9a23c]
       for(let z=z0+15.6;z<z1-10;z+=13.5){
-        const low=st.halls.some(h=>z>Math.min(h.z0,h.foot)-3&&z<Math.max(h.z1,h.foot)+3);if(low)continue
+        const low=st.halls.some(h=>z>Math.min(h.z0,h.foot)-3&&z<Math.max(h.z1,h.foot)+3);if(low||!clear(k,z,2))continue
         for(let i=0;i<9;i++)for(let j=0;j<4;j++)if(r()<.8)B.add(x,DECK+1.1+j*.38,z+(i-4)*.38,.05+r()*.06,.35,.35,tones[Math.floor(r()*5)])
       }
-      const way=label('Direction  '+ends[k],768,96,'#f08a24','#15171a',.58)
+      const way=label('Direction  '+ends[k],768,96,st.line.color,st.line.ink,.58)
       for(let z=z0+18;z<z1-8;z+=34)for(const f of [0,Math.PI]){card(way,2.6,.33,c+k*4.1,DECK+3.3,z+(f?-.04:.04),f);B.add(c+k*4.1,DECK+3.3,z,2.66,.37,.06,INK)}
+    }
+    // Signs to the other line: over the mouths of the corridors, on both sides.
+    for(const o of st.parts.slice(1)){
+      const w=label('CORRESPONDANCE   '+o.line.name,1024,96,o.line.color,o.line.ink,.6)
+      for(const k of [-1,1])for(const q of mouths(k))card(w,3.8,.36,c+k*(BACK-.04),DECK+3.62,(q.z0+q.z1)/2,k>0?-Math.PI/2:Math.PI/2)
+      for(const h of st.halls)if(h.plain)for(const q of around)if(q.kind==='room'&&q.z0<h.z1&&q.z1>h.z0)for(const k of [-1,1])if(Math.abs((k>0?q.x0:q.x1)-c-k*BACK)<.05)card(w,3.8,.36,c+k*(BACK-.04),HALL+3.14,(q.z0+q.z1)/2,k>0?-Math.PI/2:Math.PI/2)
     }
     for(const [x0,q0,x1,q1,k] of st.benches){span(x0,DECK+.4,q0,x1,DECK+.48,q1,0x9a6a3c,B);for(const z of [q0+.3,q1-.3])B.add((x0+x1)/2,DECK+.2,z,.4,.4,.08,INK);B.add(c+k*(BACK-.4),DECK+.4,q1+.9,.45,.8,.45,0x3d6b57)}
 
     // Doors back up to the street.
     for(const e of entrances.filter(e=>e.st===st)){
-      const {x,z,ix,iz}=e.door,X=!!iz,ry=Math.atan2(ix,iz),off=d=>[x+ix*d,z+iz*d],put=(o,y,d,w,h,t,color,to=B)=>{const [a,b]=off(d);to.add(a+(X?o:0),y,b+(X?0:o),X?w:t,h,X?t:w,color)}
+      const {x,z}=st.local(e.door.x,e.door.z),o=st.local(st.px+e.door.ix,st.pz+e.door.iz),ix=Math.round(o.x),iz=Math.round(o.z),X=!!iz,ry=Math.atan2(ix,iz),off=d=>[x+ix*d,z+iz*d],put=(o,y,d,w,h,t,color,to=B)=>{const [a,b]=off(d);to.add(a+(X?o:0),y-st.dy,b+(X?0:o),X?w:t,h,X?t:w,color)}
       put(0,1.15,.02,2.1,2.3,.02,0xffffff,D)
       for(const o of [-1.08,0,1.08])put(o,1.18,.05,.09,2.36,.08,STEEL);for(const y of [.06,2.34])put(0,y,.05,2.2,.1,.08,STEEL);for(const o of [-.22,.22])put(o,1.1,.11,.05,.5,.05,INK)
-      const [a,b]=off(.06);card(label('SORTIE   '+e.name,1024,110,'#15171a','#ffd45e',.52),3,.32,a,2.62,b,ry)
+      const [a,b]=off(.06);card(label('SORTIE   '+e.name,1024,110,'#15171a','#ffd45e',.52),3,.32,a,2.62-st.dy,b,ry)
     }
-    const shellMat=[shell('.30','.10','.5'),shell('.22','.075','.5'),shell('.45','.45','0.')][st.id]
+    const shellMat=[shell('.30','.10','.5'),shell('.22','.075','.5'),shell('.45','.45','0.')][st.tile]
     G.add(W.mesh(shellMat,cube,false),B.mesh(flat,cube,false),L.mesh(bright,cube,false),V.mesh(glass,cube,false),D.mesh(outside,cube,false))
     for(const m of G.children)if(m.isInstancedMesh)m.receiveShadow=false
     G.visible=false;scene.add(G);return G
   })
 
-  // ——— Tunnel between the stations, in stretches the camera can cull
-  {
-    const dark=paint('diffuseColor.rgb*=.8+.35*vnoise(vec2((p.x+p.z)*.5,p.y*1.4));',{tunnel:true}),r=generator(66),end=track.at(-1).s-8
+  // ——— Tunnels between the stations, in stretches the camera can cull
+  for(const line of lines){
+    if(!line.stations.length)continue
+    const {track,axis}=line,dark=paint('diffuseColor.rgb*=.8+.35*vnoise(vec2((p.x+p.z)*.5,p.y*1.4));',{tunnel:'p.'+axis}),r=generator(66),end=track.at(-1).s-8
     let B=new Boxes(),L=new Boxes(),n=0
-    const flush=()=>{if(B.m.length)for(const m of [B.mesh(dark,cube,false),L.mesh(bright,cube,false)])if(m.count)scene.add(m);B=new Boxes();L=new Boxes()}
+    const flush=()=>{if(B.m.length)for(const m of [B.mesh(dark,cube,false),L.mesh(bright,cube,false)])if(m.count){m.position.y=line.dy;m.updateMatrix();scene.add(m)}B=new Boxes();L=new Boxes()}
+    const gap=s=>Math.min(...line.stations.map(o=>Math.abs(s-o.s)))-LENGTH/2
     for(let s=8;s<end;s+=6){
-      const q=at(s+3);if(stations.some(o=>q.z>o.z0-1&&q.z<o.z1+1))continue
+      const d=gap(s+3);if(d<1)continue
       // Cut the last piece flush with the platform ends.
-      const st=stations.find(o=>q.z>o.z0-6&&q.z<o.z1+6),len=st?9.5:6.3,p=st?{...q,z:q.z+(q.z<st.z0?st.z0-q.z-4.75:st.z1-q.z+4.75)}:q
-      const c=Math.cos(q.a),k=Math.sin(q.a),put=(x,y,w,h,color,d=len)=>B.add(p.x+c*x,y,p.z+k*x,w,h,d,color,-q.a)
+      const st=d<6&&line.stations.find(o=>Math.abs(s+3-o.s)<LENGTH/2+6),len=st?9.5:6.3,p=at(st?st.s+Math.sign(s+3-st.s)*(LENGTH/2+4.75):s+3,0,line)
+      const c=Math.cos(p.a),k=Math.sin(p.a),put=(x,y,w,h,color,d=len)=>B.add(p.x+c*x,y,p.z+k*x,w,h,d,color,-p.a)
       put(0,BED-.1,7,.2,0x6a665f);put(0,-8.6,7,.2,0x827d74);const tone=[0x8f8a80,0x86817a,0x989287][Math.floor(r()*3)]
       for(const o of [-1,1]){
         put(o*3.5,-10.85,.2,4.5,tone);put(o*3.36,-10.85,.1,4.5,0x5f5b55,.35);for(const y of [-9.4,-9.55,-9.75])put(o*3.36,y,.06,.06,0x2a2a2c)
@@ -213,10 +236,7 @@ export function metroView(){
       }
       if(++n%50===0)flush()
     }
-    for(let z=Math.ceil(track.at(-1).z/18)*18;z<track[0].z;z+=18){
-      if(stations.some(o=>z>o.z0-2&&z<o.z1+2))continue
-      const q=track.find(q=>q.z<=z);for(const o of [-1,1])L.add(q.x+Math.cos(q.a)*o*3.34,-9.05,z+Math.sin(q.a)*o*3.34,.08,.16,.9,0xffe2ae,-q.a)
-    }
+    for(const q of track)if(q.f%18===0&&gap(q.s)>2)for(const o of [-1,1])L.add(q.x+Math.cos(q.a)*o*3.34,-9.05,q.z+Math.sin(q.a)*o*3.34,.08,.16,.9,0xffe2ae,-q.a)
     flush()
   }
 
@@ -247,7 +267,7 @@ export function metroView(){
   cab.box(0,1.15,2.2,2.36,2.3,.08,0xd4d7d9);cab.box(.0,1.02,2.25,.8,2.02,.05,0x8b9196)
   cab.box(0,.42,-.08,2.5,.95,.25,BLUE);cab.box(0,1.45,-.1,2.3,1.15,.16,0x0c0f13);cab.box(0,2.2,-.08,2.5,.4,.25,0xf1f2f2);cab.box(0,-.4,.1,2.2,.7,.5,0x202225);for(const s of [-1,1])cab.box(s*1.2,1.4,-.08,.12,1.2,.25,0xf1f2f2)
   leaf.box(0,.45,0,.045,.9,DOOR-.02,0xdfe2e3);leaf.box(0,1.93,0,.045,.14,DOOR-.02,0xdfe2e3);for(const z of [-1,1])leaf.box(0,1.4,z*(DOOR/2-.06),.045,1.1,.1,0xdfe2e3)
-  const FLEET=4,skin=paint('',{options:{vertexColors:true}}),glare=new T.MeshBasicMaterial({vertexColors:true})
+  const FLEET=5,CARS=Math.max(...lines.map(l=>l.cars)),skin=paint('',{options:{vertexColors:true}}),glare=new T.MeshBasicMaterial({vertexColors:true})
   const pile=(g,m,n)=>{const o=new T.InstancedMesh(g,m,n);o.frustumCulled=false;o.count=0;o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);return o}
   const cars=pile(car.geometry,skin,FLEET*CARS),lights=pile(lamps.geometry,glare,FLEET*CARS),cabs=pile(cab.geometry,skin,FLEET*2),leaves=pile(leaf.geometry,skin,FLEET*CARS*12),eyes=pile(cube,bright,FLEET*4),panes=pile(cube,glass,FLEET*CARS*8)
   // Next-stop screens at both ends of every car.
@@ -259,20 +279,20 @@ export function metroView(){
   function convoy(list){
     for(const m of all)m.count=0
     list.forEach((t,i)=>{
-      const side=t.dir*SIDE,next=t.stay&&t.stop>=0?stations[t.stop].name:t.stop>=0?'Prochaine station : '+stations[t.stop].name:'Hors service'
+      const side=t.dir*SIDE,{cars:length,dy}=t.line,deck=DECK+dy,next=t.stay&&t.stop>=0?stations[t.stop].name:t.stop>=0?'Prochaine station : '+stations[t.stop].name:'Hors service'
       write(screens[i],next)
-      for(let n=0;n<CARS;n++){
-        const u=(n-(CARS-1)/2)*CAR,q=at(t.s+u,side),c=Math.cos(q.a),s=Math.sin(q.a),spot=(x,z)=>[q.x+c*x-s*z,q.z+s*x+c*z]
-        put(cars,q.x,DECK,q.z,-q.a);put(lights,q.x,DECK,q.z,-q.a)
+      for(let n=0;n<length;n++){
+        const u=(n-(length-1)/2)*CAR,q=at(t.s+u,side,t.line),c=Math.cos(q.a),s=Math.sin(q.a),spot=(x,z)=>[q.x+c*x-s*z,q.z+s*x+c*z]
+        put(cars,q.x,deck,q.z,-q.a);put(lights,q.x,deck,q.z,-q.a)
         for(const k of [-1,1]){
-          for(const d of DOORS)for(const e of [-1,1]){const [x,z]=spot(k*1.225,d+e*(DOOR/2+(k===t.dir?t.open*(DOOR-.06):0)));put(leaves,x,DECK,z,-q.a)}
-          for(const [m,l] of [[-7.1,2],[-2.6,3.4],[2.6,3.4],[7.1,2]]){const [x,z]=spot(k*1.23,m);put(panes,x,DECK+1.4,z,-q.a,.01,1.1,l)}
-          const [x,z]=spot(0,k*(E-.17));put(screens[i].mesh,x,DECK+2.2,z,-q.a+(k>0?Math.PI:0),1.9,.21,1)
+          for(const d of DOORS)for(const e of [-1,1]){const [x,z]=spot(k*1.225,d+e*(DOOR/2+(k===t.dir?t.open*(DOOR-.06):0)));put(leaves,x,deck,z,-q.a)}
+          for(const [m,l] of [[-7.1,2],[-2.6,3.4],[2.6,3.4],[7.1,2]]){const [x,z]=spot(k*1.23,m);put(panes,x,deck+1.4,z,-q.a,.01,1.1,l)}
+          const [x,z]=spot(0,k*(E-.17));put(screens[i].mesh,x,deck+2.2,z,-q.a+(k>0?Math.PI:0),1.9,.21,1)
         }
       }
       for(const e of [-1,1]){
-        const q=at(t.s+e*CARS*CAR/2,side),c=Math.cos(q.a),s=Math.sin(q.a);put(cabs,q.x,DECK,q.z,-q.a+(e<0?Math.PI:0))
-        for(const k of [-1,1])put(eyes,q.x+c*k*.85+s*e*.22,DECK+.55,q.z+s*k*.85-c*e*.22,-q.a,.36,.14,.05,e===t.dir?0xfff6d8:0xff2a20)
+        const q=at(t.s+e*length*CAR/2,side,t.line),c=Math.cos(q.a),s=Math.sin(q.a);put(cabs,q.x,deck,q.z,-q.a+(e<0?Math.PI:0))
+        for(const k of [-1,1])put(eyes,q.x+c*k*.85+s*e*.22,deck+.55,q.z+s*k*.85-c*e*.22,-q.a,.36,.14,.05,e===t.dir?0xfff6d8:0xff2a20)
       }
     })
     for(const m of all){m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
@@ -290,8 +310,9 @@ export function metroView(){
       cam.position.set(p.x,floor+eye+Math.sin(t*9)*.012*Math.min(1,speed)+Math.sin(t*23)*sway,p.z);cam.rotation.set(-.07,-heading,Math.sin(t*3.1)*v*.0002)
       cam.fov=cam.aspect<.85?82:70;cam.near=.05;cam.updateProjectionMatrix();cam.updateMatrixWorld()
       outside.color.lerpColors(day,night,env.night.value)
-      stations.forEach((s,i)=>groups[i].visible=p.z>s.z0-420&&p.z<s.z1+420)
-      const near=m.trains.map(t=>[Math.abs(at(t.s).z-p.z),t]).filter(q=>q[0]<430).sort((a,b)=>a[0]-b[0]).slice(0,FLEET).map(q=>q[1])
+      const far=q=>Math.hypot(q.x-p.x,q.z-p.z)
+      stations.forEach((s,i)=>groups[i].visible=far(s.mid)<500)
+      const near=m.trains.map(t=>[far(at(t.s,0,t.line))+(Math.abs(DECK+t.line.dy-p.base)>7?150:0),t]).filter(q=>q[0]<430).sort((a,b)=>a[0]-b[0]).slice(0,FLEET).map(q=>q[1])
       convoy(near)
       for(const n of m.people)people.person(n,t,game.season===2)
       people.flush();return heading

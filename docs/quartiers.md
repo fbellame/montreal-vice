@@ -56,6 +56,10 @@ Le jeu trouve le dossier tout seul : aucun fichier du moteur ni d'un autre quart
 | `couleur` | Couleur du mur, en nombre décimal |
 | `modele` | Façade modélisée dans `src/jeu/heroes.js`. À mettre avant de régénérer : le contour garde alors plus de détail |
 
+## Le métro
+
+Un quartier généré n'apporte pas ses stations : elles se dessinent à la main dans `src/jeu/metro.js` (tracé des lignes dans `lines`, salles et portes dans `plan`), et leur repère s'ajoute à `ville/ville.json`. Une station dont aucune porte n'est accessible, faute de quartier installé, est ignorée.
+
 ## Dans le jeu
 
 Les rues de toute la ville se chargent au départ, pour le GPS et la circulation. Les bâtiments et les arbres arrivent à 1 200 m et repartent à 1 800 m. Un module qui accroche quelque chose à un quartier passe par `onArrival` et `onDeparture` (`src/jeu/city.js`).

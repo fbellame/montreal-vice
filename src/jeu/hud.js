@@ -1,6 +1,6 @@
 import {spot} from './cast.js'
-import {rails,cycle,along,areas,roads,roadsNear,buildings,box,quartiers,limits,metro,beyond} from './city.js'
-import {entrances,track as orange} from './metro.js'
+import {rails,cycle,along,areas,roads,roadsNear,buildings,box,quartiers,limits,metro,beyond,LIMIT} from './city.js'
+import {entrances,lines as metros} from './metro.js'
 import {stations as gas} from './gas.js'
 import {ahead,metres} from './gps.js'
 import {plain} from './touch.js'
@@ -38,6 +38,7 @@ export function face(ctx,x,y,r,l,ring='#17140f'){
   if(has('moustache'))box(-2.6,1.3,5.2,1.2,l.cheveux);else box(-1.5,2.4,3,.7,'#7a3b2e')
   ctx.restore();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.lineWidth=r*.16;ctx.strokeStyle=ring;ctx.stroke()
 }
+const marks=metro.filter(m=>beyond(m.x,m.z)<=LIMIT)
 export function points(g,close=true){
   const list=[]
   if(!g.jobs.active)for(const m of g.jobs.available)list.push({...m.place,color:g.jobs.done.includes(m.id)?'#8f867b':'#ff6a45',label:m.contact[0],mission:m,look:m.look,edge:m===g.jobs.contact,name:m.contact+' · '+m.name})
@@ -46,7 +47,7 @@ export function points(g,close=true){
   for(const o of g.pins)if(!o.pack.failed)list.push({x:o.x,z:o.z,color:o.color,label:o.label,name:o.name})
   // From afar one mark per station; close up, every door.
   if(close)for(const e of entrances)list.push({x:e.x,z:e.z,color:'#4d9ae8',label:'M',name:'Métro '+e.st.name+' · '+e.name})
-  else for(const m of metro)list.push({x:m.x,z:m.z,color:'#4d9ae8',label:'M',name:'Métro '+m.name})
+  else for(const m of marks)list.push({x:m.x,z:m.z,color:'#4d9ae8',label:'M',name:'Métro '+m.name})
   return list
 }
 export function radar(g,heading){
@@ -96,8 +97,14 @@ const edge=new Path2D(),zone=new Path2D();for(const [a,b] of limits)line(edge,[a
 const labels=roads.filter(r=>r.name&&r.cls<5&&r.length>45).sort((a,b)=>a.cls-b.cls||b.length-a.length).map(r=>{const m=r.length/2;let i=1;while(r.at[i]<m)i++;const a=r.p[i-1],b=r.p[i];let t=Math.atan2(b.z-a.z,b.x-a.x);if(t>Math.PI/2-.02)t-=Math.PI;if(t<=-Math.PI/2-.02)t+=Math.PI;return {x:(a.x+b.x)/2,z:(a.z+b.z)/2,t,name:short(r.name),cls:r.cls}})
 // Tracks: a dark line with pale ties, as on paper maps.
 function rail(ctx,w){ctx.lineCap='butt';ctx.strokeStyle='#17140f';ctx.lineWidth=w*1.7;ctx.stroke(track);ctx.strokeStyle='#d8cdb9';ctx.lineWidth=w;ctx.setLineDash([w*2.4,w*2]);ctx.stroke(track);ctx.setLineDash([]);ctx.lineCap='round'}
-const orangePath=new Path2D();line(orangePath,orange.filter(q=>beyond(q.x,q.z)<60))
-function subway(ctx,w){ctx.strokeStyle='#f0852d';ctx.lineWidth=w;ctx.globalAlpha=.75;ctx.stroke(orangePath);ctx.globalAlpha=1}
+// Metro lines, as far as the installed city goes.
+const tubes=metros.map(({color,track,stations})=>{
+  const path=new Path2D();let run=[]
+  const close=()=>{if(run.length>1)line(path,run);run=[]}
+  if(stations.length)for(const q of track)if(beyond(q.x,q.z)<60)run.push(q);else close()
+  close();return {color,path}
+})
+function subway(ctx,w){ctx.lineWidth=w;ctx.globalAlpha=.75;for(const {color,path} of tubes){ctx.strokeStyle=color;ctx.stroke(path)}ctx.globalAlpha=1}
 export const camera={x:0,z:0,s:.5}
 // Districts on the map: a tint each, their limits, and their name from afar.
 const TINTS=['#ffc62e','#7fd8ca','#e9a08f','#b9a3e3','#9fd07a','#8fb8ea']

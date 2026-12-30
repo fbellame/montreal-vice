@@ -1,1 +1,4 @@
-{}
+{
+  "way/220549010": {"type": 3, "etages": 1, "escalier": false},
+  "way/220549390": {"type": 3, "etages": 1, "escalier": false}
+}
