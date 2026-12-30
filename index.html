@@ -18,6 +18,19 @@ addEventListener('unhandledrejection',e=>say('Le jeu n’a pas pu démarrer : '+
 setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération graphique du navigateur est activée.'),15000)}
 </script>
 <main id="hud" hidden>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <p id="hint-0" hidden></p><p id="hint-1" hidden></p>
+    <div id="utils"><button data-tap="KeyG" id="u-gps">GPS</button><button data-tap="KeyT" id="u-taxi">Taxi</button><button data-tap="KeyR" id="u-car">Mon char</button></div>
+    <button id="act" data-tap="KeyE" hidden></button>
+    <button class="b-gas" data-hold="gas" data-car="Gaz" data-bike="Pédaler"><svg viewBox="0 0 24 24"><path d="M12 4 5 12h4v8h6v-8h4z"/></svg><span></span></button>
+    <button class="b-brake" data-hold="brake" data-car="Frein" data-bike="Frein"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg><span></span></button>
+    <button class="b-turbo" data-hold="turbo" data-car="Turbo" data-bike="Sprint"><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg><span></span></button>
+    <button class="b-drift" data-hold="drift"><svg viewBox="0 0 24 24"><path d="M8 21c-3-5 7-7 3-12M14 21c-3-5 7-7 3-12M6 7l4-4 4 4M12 7l4-4 4 4" class="trait"/></svg><span>Déraper</span></button>
+    <button class="b-jump" data-tap="Space"><svg viewBox="0 0 24 24"><path d="m5 13 7-8 7 8M5 20l7-8 7 8" class="trait"/></svg><span>Sauter</span></button>
+    <button class="b-low" data-tap="KeyC"><svg viewBox="0 0 24 24"><path d="m5 8 7 8 7-8" class="trait"/></svg><span>Se baisser</span></button>
+    <button class="b-bagel" data-tap="KeyF"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.6" class="trait fat"/></svg><span id="left-bagels"></span></button>
+  </div>
   <div id="hit"></div>
   <section id="mission">
     <div class="line"><span id="kind"></span><span id="clock"></span></div>
@@ -46,10 +59,6 @@ setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération g
     <span id="model"></span>
   </section>
   <div id="help"></div>
-  <div id="touch">
-    <div><button data-key="ArrowLeft" aria-label="Gauche">◀</button><button data-key="ArrowRight" aria-label="Droite">▶</button></div>
-    <div><button data-key="KeyF">Bagel</button><button data-key="KeyE">E</button><button data-key="Space">Frein</button><button data-key="ShiftLeft">Turbo</button><button data-key="ArrowDown" aria-label="Reculer">▼</button><button data-key="ArrowUp" aria-label="Avancer">▲</button></div>
-  </div>
 </main>
 <section id="title" data-stage="menu" hidden>
   <h1>Montréal<i>Vice</i></h1>

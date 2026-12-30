@@ -3,10 +3,13 @@ import {rails,cycle,along,areas,roads,roadsNear,buildings,box,quartiers,limits,m
 import {entrances,track as orange} from './metro.js'
 import {stations as gas} from './gas.js'
 import {ahead,metres} from './gps.js'
+import {plain} from './touch.js'
 import {dist,delta,missions,specs,treasures,short} from './game.js'
 
 export const el=id=>document.getElementById(id)
 const text=(id,v)=>{const o=el(id);if(o.textContent!==String(v))o.textContent=v}
+export const tactile=()=>document.body.classList.contains('tactile')
+export const say=t=>tactile()?plain(t):t
 const show=(id,v)=>{const o=el(id);if(o.hidden===!!v)o.hidden=!v}
 const line=(ctx,p)=>{ctx.moveTo(p[0].x,p[0].z);for(let i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].z)}
 const TAU=Math.PI*2
@@ -160,7 +163,7 @@ export function update(g){
   text('objective',j.active?j.text:j.taxi?(j.taxi.rider?'Dépose le client : '+j.taxi.to.name:'Va chercher le client'):g.destination?.mission?g.destination.mission.contact:g.destination?g.destination.name||'Ruelle':contact?contact.contact:treasures.length-g.found.size+' bagels dorés à trouver')
   const goal=g.target,far=goal?dist(p,goal):0
   const away=metres(g.guided&&!g.sheltered&&ahead(g.path,p)?.total||far),there=g.destination?.mission&&far<15
-  text('detail',j.active&&j.current?.foot&&g.car&&far<30?'Arrête-toi et descends avec E : la suite se fait à pied':j.active?(goal?away:''):j.text?j.text+(goal?' · '+away:''):(goal?there?g.heat?'Sème la police avant de lui parler':'Arrête-toi et appuie sur E':away+(g.destination?.mission?' · '+goal.name:contact&&!g.destination?' · '+contact.place.name+' · G : m’y guider':''):'Explore les ruelles'))
+  text('detail',say(j.active&&j.current?.foot&&g.car&&far<30?'Arrête-toi et descends avec E : la suite se fait à pied':j.active?(goal?away:''):j.text?j.text+(goal?' · '+away:''):(goal?there?g.heat?'Sème la police avant de lui parler':'Arrête-toi et appuie sur E':away+(g.destination?.mission?' · '+goal.name:contact&&!g.destination?' · '+contact.place.name+' · G : m’y guider':''):'Explore les ruelles')))
   const left=j.taxi?.rider?j.taxi.time:j.time;text('clock',left>0?Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'):'');el('clock').classList.toggle('low',left<15)
   const a=g.action,over=j.result&&g.clock<j.resultUntil&&!j.active;show('prompt',a&&!a.quiet&&!(over&&a.type==='talk'));if(a)el('prompt').lastElementChild.textContent=a.label
   show('go',j.hold>0);if(j.hold>0)text('go',Math.ceil(j.hold))

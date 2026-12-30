@@ -253,9 +253,11 @@ export class Game{
   }
   jump(){if(!this.car&&!this.sheltered&&!this.airborne&&!this.fall){this.stance='stand';this.lift=7.4}}
   crouch(){if(!this.car&&!this.airborne)this.stance=this.stance==='crouch'?'stand':'crouch'}
-  fire(){
+  // At something in particular (a finger on it), or whatever is ahead.
+  fire(target=null,aim=null){
     if(this.fall||this.cool>0||this.chat||this.sheltered)return
     const p=this.player
+    if(!this.car&&(target||aim!==null))p.a=target?bearing(p,target):aim
     if(!this.car){
       const n=this.peds.find(n=>!n.fall&&dist(n,p)<2.3&&!apart(n,p)&&Math.abs(delta(bearing(p,n),p.a))<1.3)
       if(n){this.cool=.42;this.swing=this.clock;this.hit(n,p.a,true);return}
@@ -263,8 +265,8 @@ export class Game{
     if(!this.ammo){this.message('Plus de bagels : passe à la planque','warn');this.cool=.8;return}
     this.ammo--;this.cool=.3;this.swing=this.clock;this.event('','ok')
     // Generous aim assist towards the closest target ahead.
-    let best=null,score=.42
-    for(const o of [...this.peds,...this.cops,...this.jobs.rivals,...this.traffic]){
+    let best=target,score=.42
+    if(!target)for(const o of [...this.peds,...this.cops,...this.jobs.rivals,...this.traffic]){
       const d=dist(o,p)
       if(d<2||d>46||o.fall||apart(o,p))continue
       const off=Math.abs(delta(bearing(p,o),p.a)),s=off+d*.004-(o.officer||o.cop||o.target?.12:0)
@@ -427,7 +429,7 @@ export class Game{
   }
   drive(dt,k){
     const c=this.car,spec=specs[c.style],v=Math.abs(c.speed),bike=c.style===5
-    const throttle=c.dead||this.jobs.hold>0?0:Number(!!k.up)-Number(!!k.down),steer=Number(!!k.right)-Number(!!k.left)
+    const throttle=c.dead||this.jobs.hold>0?0:Number(!!k.up)-Number(!!k.down),steer=k.steer??Number(!!k.right)-Number(!!k.left)
     const mine=c===this.first,kit=mine&&this.owned.kit,tank=mine&&this.owned.tank
     this.nitro=!!(k.turbo&&k.up&&this.boost>0&&c.speed>=0&&!c.dead&&!(this.jobs.hold>0))
     this.boost=clamp(this.boost+dt*(this.nitro?(tank?-.15:-.3):k.turbo?0:.1),0,1)
@@ -482,11 +484,13 @@ export class Game{
   walk(dt,k){
     const p=this.walker
     if(this.fall>0){this.fall-=dt;p.speed=0;return}
-    const throttle=Number(!!k.up)-Number(!!k.down),steer=Number(!!k.right)-Number(!!k.left)
-    const pace=this.metro?this.stance==='crouch'?1.4:k.turbo&&throttle>0?6:2.8:this.place?this.stance==='crouch'?1.2:k.turbo&&throttle>0?3.4:1.9:this.stance==='crouch'?2.8:k.turbo&&throttle>0?8.8:4.6
+    // go: a thumb pushing towards a heading, more or less.
+    const go=k.go,throttle=go?Math.min(1,go.n/.7):Number(!!k.up)-Number(!!k.down),steer=Number(!!k.right)-Number(!!k.left)
+    const fast=go?go.n>.93:k.turbo&&throttle>0
+    const pace=this.metro?this.stance==='crouch'?1.4:fast?6:2.8:this.place?this.stance==='crouch'?1.2:fast?3.4:1.9:this.stance==='crouch'?2.8:fast?8.8:4.6
     p.speed+=(throttle*pace*(throttle<0?.6:1)-p.speed)*(1-Math.exp(-dt*12))
     if(Math.abs(p.speed)<.05)p.speed=0
-    p.a+=steer*dt*(this.sheltered?2:2.7)
+    p.a+=go?delta(go.a,p.a)*(1-Math.exp(-dt*13)):steer*dt*(this.sheltered?2:2.7)
     if(this.metro){this.metro.step(dt,p);return}
     p.x+=Math.sin(p.a)*p.speed*dt;p.z-=Math.cos(p.a)*p.speed*dt
     if(this.place){guard(this.place.pack,this.place.push,p);return}

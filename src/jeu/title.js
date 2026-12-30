@@ -1,5 +1,5 @@
 // The title screen: resume, or pick where to begin by looking at the place.
-import {el,atlas,camera,mapPoint,showCity} from './hud.js'
+import {el,tactile,atlas,camera,mapPoint,showCity} from './hud.js'
 import {departures,short} from './missions.js'
 import {beyond,dist,nodes,quartierAt,ready} from './city.js'
 
@@ -36,7 +36,7 @@ export function title({game,start,saved,prive,play,draw}){
   }
   function map(){
     self.mapped=true;hover=null;game.path=null;el('menu').classList.add('pick');el('menu').hidden=false;showCity();atlas(game)
-    el('legend').textContent='Clique sur ton coin de rue'
+    el('legend').textContent=(tactile()?'Touche':'Clique sur')+' ton coin de rue'
   }
   function leave(){
     const c=list[at],away=!!arriving||veil.classList.contains('on')
@@ -71,6 +71,9 @@ export function title({game,start,saved,prive,play,draw}){
     const s=document.createElement('small');s.textContent=game.home.name+(saved?' · '+game.cash.toLocaleString('fr-CA')+' $'+(n?' · '+n+(n>1?' missions réussies':' mission réussie'):''):'');el('resume').append(s)
     stage('menu')
   }
+  let slide=null
+  root.addEventListener('pointerdown',e=>{slide=e.clientX})
+  root.addEventListener('pointerup',e=>{const d=slide===null?0:e.clientX-slide;slide=null;if(root.dataset.stage==='spot'&&Math.abs(d)>50)turn(d<0?1:-1)})
   el('resume').onclick=play;el('depart').onclick=()=>{say();stage('spot')};el('before').onclick=()=>turn(-1);el('after').onclick=()=>turn(1)
   el('leave').onclick=leave;el('point').onclick=map;el('back').onclick=el('map-back').onclick=back
   return self

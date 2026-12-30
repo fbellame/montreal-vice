@@ -139,7 +139,7 @@ export function view(game){
     const p=game.player,t=game.clock,car=game.car,bike=game.riding,foot=!car
     if((planned-=dt)<=0){planned=.3;plan(p)}
     stream(queue.length>14?7:3.5)
-    if(Math.abs(delta(p.a,heading))>2.6&&dt<.05&&!car)heading=p.a
+    if(Math.abs(delta(p.a,heading))>2.6&&dt<.05&&!car&&!look)heading=p.a
     heading+=delta(p.a+look-(car?car.drift*.35:0),heading)*(1-Math.exp(-dt*(look?14:6.5)))
     if(game.metro){
       tunnel??=metroView();heading=tunnel.draw(game,dt,cam,look);stoop=1.62;renderer.render(tunnel.scene,cam);pace(dt);return heading

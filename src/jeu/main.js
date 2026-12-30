@@ -13,7 +13,8 @@ import {title} from './title.js'
 import {packs,prive,refused,turn,onFail} from './packs.js'
 import {wake,sound,toggle,fx} from '../audio.js'
 import {metres} from './gps.js'
-import {el,update,radar,atlas,promptAt,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
+import {touch} from './touch-view.js'
+import {el,say,tactile,update,radar,atlas,promptAt,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
 import {view} from './view.js'
 
 // Fonts are a nicety: never hold the game up for them.
@@ -30,7 +31,7 @@ await settle(num(saved?.home?.x+1e5)&&num(saved?.home?.z+1e5)?saved.home:start)
 const game=new Game((text,kind)=>{
   if(open==='title')return
   fx(kind);if(!text)return
-  el('toast').textContent=text;el('toast').className=kind;el('toast').hidden=false;until=performance.now()+(kind==='win'?3600:2300)
+  el('toast').textContent=say(text);el('toast').className=kind;el('toast').hidden=false;until=performance.now()+(kind==='win'?3600:2300)
 })
 // ——— Progress stays in this browser
 if(saved&&num(saved.cash)&&Array.isArray(saved.done)&&num(saved.home?.x+1e5)&&num(saved.home?.z+1e5)){
@@ -57,6 +58,8 @@ const draw=view(game),canvas=document.querySelector('body>canvas')
 
 // ——— Title screen
 const front=title({game,draw,start,saved,prive,play:()=>{
+  // The bars of a phone's browser take a third of the picture.
+  if(tactile())document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch?.(()=>{})
   wake();open=null;game.showcase=false;el('title').hidden=true;el('hud').hidden=false;draw.warm();last=performance.now();document.activeElement?.blur()
   if(location.hash!=='#nue')game.message('Bienvenue à Montréal')
 }})
@@ -66,12 +69,13 @@ onFail(p=>game.message('Pack « '+p.nom+' » désactivé : il est en panne','war
 
 // ——— Menu
 const button=(label,run,cls='')=>{const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=()=>{run();panel();atlas(game)};return b}
-const row=(title,note,...actions)=>{const d=document.createElement('div');d.className='row';const t=document.createElement('div'),s=document.createElement('strong'),q=document.createElement('p');s.textContent=title;q.textContent=note;t.append(s,q);d.append(t,...actions);return d}
+const row=(title,note,...actions)=>{const d=document.createElement('div');d.className='row';const t=document.createElement('div'),s=document.createElement('strong'),q=document.createElement('p');s.textContent=title;q.textContent=say(note);t.append(s,q);d.append(t,...actions);return d}
 const buy=(price,run)=>()=>{if(game.cash<price){game.message('Il te manque '+(price-game.cash)+' $','warn');return}game.cash-=price;run();game.message('Installé   −'+price+' $','win')}
 const lead=m=>()=>{game.follow(m);refreshPath();toggleMenu();game.message('GPS : '+m.contact+' · '+m.name)}
 const guide=p=>()=>{if(!game.setDestination(p))game.message('Hors de la ville jouable','warn');else toggleMenu()}
 function panel(){
   for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===tab)
+  document.querySelector('[data-tab=keys]').textContent=tactile()?'Gestes':'Touches'
   const box=el('panel'),j=game.jobs;box.replaceChildren()
   if(tab==='jobs'){
     if(j.active)box.append(row(j.active.name,j.text,button('Abandonner',()=>j.finish(false,'Tu as laissé tomber.'))))
@@ -115,15 +119,16 @@ function panel(){
     for(const r of refused)box.append(row(r.nom,r.why==='coupé'?'Coupé':'Ne marche pas : '+r.why,...(r.id.includes('/')?[]:[flip(r.id,r.why==='coupé')])))
     const s=document.createElement('small');s.textContent='Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics et limites des quartiers (CC BY 4.0). Contacts et missions fictifs.';box.append(s)
   }else{
-    const d=document.createElement('dl');for(const [k,v] of [['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['G','GPS vers la mission la plus proche ; encore G pour la suivante'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Radio'],['V','Son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}
-    box.append(d)
+    const d=document.createElement('dl');for(const [k,v] of tactile()?gestures:[['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['G','GPS vers la mission la plus proche ; encore G pour la suivante'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Radio'],['V','Son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}
+    box.append(d);if(tactile())box.append(row('Mode photo','Touche l’image pour en sortir',button('Ouvrir',()=>{toggleMenu();press('KeyP')})))
   }
 }
+const gestures=[['Pouce gauche','Volant en char, marche à pied. À fond : courir'],['Gaz','Monte le pouce jusqu’à Turbo, ou glisse-le sur Frein, sans le lever'],['Glisser','À droite de l’écran : regarder autour'],['Coup vers le haut','Sauter, à pied'],['Coup vers le bas','S’accroupir ou se relever'],['Toucher','Un contact pour lui parler, un char tout près pour monter, un passant pour lui lancer un bagel'],['GPS','La mission la plus proche ; encore pour la suivante'],['Dépanner','Remettre le char sur la rue. À pied, « Mon char » le fait livrer'],['Radar','Carte et menu']]
 const stations=['Silence','Radio Ruelle','La Main 88']
 function toggleMenu(){
   if(open==='title')return
-  open=open==='menu'?null:'menu';keys.clear();el('menu').hidden=open!=='menu'
-  if(open){showCity();panel();atlas(game);el('legend').textContent='Clique pour tracer un itinéraire · molette pour zoomer · glisse pour déplacer'}
+  open=open==='menu'?null:'menu';keys.clear();thumbs.clear();el('menu').hidden=open!=='menu'
+  if(open){showCity();panel();atlas(game);el('legend').textContent=tactile()?'Touche pour tracer un itinéraire · écarte deux doigts pour zoomer':'Clique pour tracer un itinéraire · molette pour zoomer · glisse pour déplacer'}
   else document.activeElement?.blur()
 }
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;panel()}
@@ -132,9 +137,15 @@ const zoom=(k,e)=>{const b=e&&mapPoint(e);camera.s=Math.max(widest(),Math.min(5,
 el('zoom-in').onclick=()=>zoom(1.5);el('zoom-out').onclick=()=>zoom(1/1.5);el('center').onclick=()=>{camera.x=game.player.x;camera.z=game.player.z;camera.s=Math.max(camera.s,.62);atlas(game)};el('city').onclick=()=>{showCity();atlas(game)}
 el('map').addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0016),e)},{passive:false})
 let pan=null
-el('map').onpointerdown=e=>{el('map').setPointerCapture(e.pointerId);pan={x:e.clientX,y:e.clientY,cx:camera.x,cz:camera.z,far:0}}
-el('map').onpointermove=e=>{if(open==='title')front.hover(e);if(!pan)return;const dx=e.clientX-pan.x,dy=e.clientY-pan.y;pan.far=Math.max(pan.far,Math.hypot(dx,dy));if(pan.far>5){camera.x=pan.cx-dx/camera.s;camera.z=pan.cz-dy/camera.s;atlas(game)}}
+const tips=new Map(),spread=()=>{const [a,b]=[...tips.values()];return {d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2}}
+const lift=e=>tips.delete(e.pointerId)
+el('map').addEventListener('pointercancel',e=>{lift(e);pan=null})
+el('map').onpointerdown=e=>{tips.set(e.pointerId,e);if(tips.size===2)pan=null;if(tips.size>1)return;el('map').setPointerCapture(e.pointerId);pan={x:e.clientX,y:e.clientY,cx:camera.x,cz:camera.z,far:0}}
+el('map').onpointermove=e=>{
+  if(tips.size===2&&tips.has(e.pointerId)){const a=spread();tips.set(e.pointerId,e);const b=spread();camera.x-=(b.clientX-a.clientX)/camera.s;camera.z-=(b.clientY-a.clientY)/camera.s;zoom(b.d/a.d,b);return}
+  if(open==='title')front.hover(e);if(!pan)return;const dx=e.clientX-pan.x,dy=e.clientY-pan.y;pan.far=Math.max(pan.far,Math.hypot(dx,dy));if(pan.far>5){camera.x=pan.cx-dx/camera.s;camera.z=pan.cz-dy/camera.s;atlas(game)}}
 el('map').onpointerup=e=>{
+  lift(e)
   const click=pan&&pan.far<=5;pan=null;if(!click)return
   if(open==='title'){front.pick(e);return}
   if(game.jobs.active||game.jobs.taxi){game.message('Termine d’abord ta course ou ta mission','warn');return}
@@ -184,13 +195,10 @@ addEventListener('blur',()=>keys.clear())
 el('prompt').onclick=()=>press('KeyE')
 el('choices').onclick=e=>{const b=e.target.closest('[data-choice]');if(b)b.dataset.choice==='next'?game.next():game.answer(1)}
 el('retry').onclick=()=>{const m=game.jobs.result?.retry;if(!m)return;game.jobs.result=null;game.clearHeat();game.begin(m.place);game.jobs.begin(m)}
-for(const b of document.querySelectorAll('[data-key]')){
-  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key)}
-  b.onlostpointercapture=()=>keys.delete(b.dataset.key);b.oncontextmenu=e=>e.preventDefault()
-}
+const thumbs=touch({game,draw,press})
 canvas.addEventListener('pointerdown',e=>{if(!open&&game.chat){game.next();return}if(open)return;canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,a:look,id:e.pointerId,far:0,t:performance.now()}})
 canvas.addEventListener('pointermove',e=>{if(e.pointerId!==drag?.id)return;drag.far=Math.max(drag.far,Math.abs(e.clientX-drag.x));look=drag.a-(e.clientX-drag.x)*Math.PI*2/innerWidth})
-canvas.addEventListener('pointerup',()=>{if(drag&&drag.far<5&&performance.now()-drag.t<260&&!photo)game.fire()})
+canvas.addEventListener('pointerup',()=>{if(drag&&drag.far<5&&performance.now()-drag.t<260){if(!photo)game.fire();else if(tactile())press('KeyP')}})
 canvas.addEventListener('lostpointercapture',()=>drag=null)
 addEventListener('resize',()=>{if(open==='menu'||front.mapped)atlas(game)})
 
@@ -210,13 +218,14 @@ function frame(now){
   if(open!=='menu'){
     if(!open&&!photo){
       const k={up:held('ArrowUp','KeyW','KeyZ'),down:held('ArrowDown','KeyS'),left:held('ArrowLeft','KeyA','KeyQ'),right:held('ArrowRight','KeyD'),brake:held('Space'),turbo:held('ShiftLeft','ShiftRight')}
+      const t=thumbs.input();for(const i in t)k[i]=typeof t[i]==='boolean'?t[i]||k[i]:t[i]
       for(let n=dt;n>1e-5;n-=1/90)game.update(Math.min(n,1/90),k)
       if(!drag)look*=Math.exp(-dt*5)
     }
     // The street lives behind the title too.
     if(open==='title'){front.tick(now);for(let n=dt;n>1e-5;n-=1/60)game.update(Math.min(n,1/60),{})}
-    const heading=draw(dt,held('KeyL')?Math.PI:look)
-    if(!open){update(game);pinTarget(game,draw.project);promptAt(game,draw.project);if((tick^=1))radar(game,heading)}
+    const heading=draw(dt,held('KeyL')?Math.PI:thumbs.on&&!open&&!photo?thumbs.look(dt):look)
+    if(!open){update(game);thumbs.draw(dt);pinTarget(game,draw.project);promptAt(game,draw.project);if((tick^=1))radar(game,heading)}
   }
   if(now>until)el('toast').hidden=true
   requestAnimationFrame(frame)
