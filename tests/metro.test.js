@@ -30,7 +30,7 @@ function explore(way,g){
 test('every station within reach is there, with all its doors',()=>{
   assert.deepEqual([...new Set(stations.map(s=>s.name))].sort(),surveyed.map(m=>m.name).sort())
   assert.deepEqual(stations.map(s=>entrances.filter(e=>e.st===s).length),[5,3,6,2,2,5,0,2,1,3,2,1,2,7,0,0,...souterrain.stations.map(s=>s.portes.length)])
-  assert.equal(new Set(stations.map(s=>s.name)).size,38)
+  assert.equal(new Set(stations.map(s=>s.name)).size,45)
   for(const e of entrances){
     const near=surveyed.find(m=>m.name===e.st.name);assert.ok(dist(near,e)<260,e.name)
     assert.ok(e.sign,'sans totem : '+e.name)
@@ -126,9 +126,9 @@ test('one changes at Berri-UQAM on foot, from Orange down to Green, then down to
   for(let t=0;t<PERIOD&&m.aboard===null;t+=1/60)g.update(1/60,{...idle,up:true})
   assert.equal(m.ride.line.id,'jaune');assert.equal(p.base,DECK+yellow.dy)
 })
-test('one changes at Snowdon on foot, from the Orange line down to a Blue train',()=>{
-  const g=quiet(),[orange,blue]=stations.filter(s=>s.name==='Snowdon'),p=onFoot(g,entrances.find(e=>e.st===orange).out);g.interact()
-  assert.deepEqual([orange.line.id,blue.line.id],['orange','bleue'])
+for(const [name,below] of [['Snowdon','bleue'],['Lionel-Groulx','verte']])test('one changes at '+name+' on foot, from the Orange line down to the other',()=>{
+  const g=quiet(),[orange,blue]=stations.filter(s=>s.name===name),p=onFoot(g,entrances.find(e=>e.st===orange).out);g.interact()
+  assert.deepEqual([orange.line.id,blue.line.id],['orange',below])
   const m=g.metro,go=(st,x,z,y)=>{const o=st.world(x,z);for(let t=0;t<60&&dist(o,p)>.4;t+=1/60){p.a=Math.atan2(o.x-p.x,p.z-o.z);g.update(1/60,{...idle,up:true})}assert.ok(dist(o,p)<.5,'arrêté à '+JSON.stringify(orange.local(p.x,p.z)));assert.ok(Math.abs(p.base-y)<.3,'hauteur '+p.base)}
   const [x0,z0,x1,z1]=orange.rooms.at(-1),k=Math.sign(x0+x1),z=(z0+z1)/2,h=blue.halls[0]
   Object.assign(p,orange.world(k*4,z),{base:DECK});assert.equal(m.platform(p),orange)
@@ -174,12 +174,12 @@ test('the Blue line runs on from Fabre to Outremont and Édouard-Montpetit, roun
 })
 test('the Orange and Green lines call at every station of the installed city, in order',()=>{
   const names=id=>lines.find(l=>l.id===id).stations.map(s=>s.name)
-  assert.deepEqual(names('orange'),['De La Savane','Namur','Plamondon','Côte-Sainte-Catherine','Snowdon','Villa-Maria','Vendôme','Lucien-L’Allier','Bonaventure','Square-Victoria-OACI','Place-d’Armes','Champ-de-Mars','Berri-UQAM','Sherbrooke','Mont-Royal','Laurier','Rosemont','Beaubien','Jean-Talon','Jarry','Crémazie'])
-  assert.deepEqual(names('verte'),['Atwater','Guy-Concordia','Peel','McGill','Place-des-Arts','Saint-Laurent','Berri-UQAM','Beaudry','Papineau','Frontenac'])
+  assert.deepEqual(names('orange'),['De La Savane','Namur','Plamondon','Côte-Sainte-Catherine','Snowdon','Villa-Maria','Vendôme','Place-Saint-Henri','Lionel-Groulx','Georges-Vanier','Lucien-L’Allier','Bonaventure','Square-Victoria-OACI','Place-d’Armes','Champ-de-Mars','Berri-UQAM','Sherbrooke','Mont-Royal','Laurier','Rosemont','Beaubien','Jean-Talon','Jarry','Crémazie'])
+  assert.deepEqual(names('verte'),['Angrignon','Monk','Jolicoeur','Charlevoix','Lionel-Groulx','Atwater','Guy-Concordia','Peel','McGill','Place-des-Arts','Saint-Laurent','Berri-UQAM','Beaudry','Papineau','Frontenac'])
 })
 test('without its districts, a station and its line are left out',async()=>{
   const code="import('./src/jeu/metro.js').then(m=>console.log(JSON.stringify([m.stations.map(s=>s.name),m.trains(0).map(t=>t.line.id)])))"
-  const {stdout}=await promisify(execFile)(process.execPath,['-e',code],{env:{...process.env,SANS:'petite-patrie,rosemont,outremont,parc-extension,villeray,ville-marie,cote-des-neiges,mont-royal,westmount,notre-dame-de-grace,hampstead,cote-saint-luc,montreal-ouest'},cwd:new URL('..',import.meta.url)})
+  const {stdout}=await promisify(execFile)(process.execPath,['-e',code],{env:{...process.env,SANS:'petite-patrie,rosemont,outremont,parc-extension,villeray,ville-marie,cote-des-neiges,mont-royal,westmount,notre-dame-de-grace,hampstead,cote-saint-luc,montreal-ouest,sud-ouest'},cwd:new URL('..',import.meta.url)})
   const [names,running]=JSON.parse(stdout);assert.deepEqual(names,['Sherbrooke','Mont-Royal','Laurier']);assert.deepEqual([...new Set(running)],['orange'])
 })
 test('the metro shuts out the street: no police, no summoned car, no accidental goals',()=>{

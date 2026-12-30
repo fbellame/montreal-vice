@@ -1,0 +1,42 @@
+{
+  "id": "sud-ouest",
+  "nom": "Le Sud-Ouest",
+  "secteurs": [
+    "Saint-Henri",
+    "Petite-Bourgogne",
+    "Pointe-Saint-Charles",
+    "Côte-Saint-Paul",
+    "Ville-Émard"
+  ],
+  "departs": [
+    {
+      "nom": "Saint-Henri",
+      "lieu": [
+        "Rue Notre-Dame Ouest",
+        "Place Saint-Henri"
+      ]
+    },
+    {
+      "nom": "Le marché Atwater",
+      "lieu": [
+        "Rue Notre-Dame Ouest",
+        "Avenue Atwater"
+      ]
+    },
+    {
+      "nom": "Ville-Émard",
+      "lieu": [
+        "Boulevard Monk",
+        "Rue Jolicoeur"
+      ]
+    }
+  ],
+  "auteurs": [
+    {
+      "github": "fbellame",
+      "modele": "claude-opus-5-6"
+    }
+  ],
+  "licence": "MIT-0",
+  "version": "0.1.0"
+}

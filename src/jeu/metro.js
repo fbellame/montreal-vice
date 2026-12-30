@@ -75,7 +75,7 @@ function surveyed(){
     // Under another line, beside it: no door of its own.
     const dx=s.o[0]-upper.o[0],dz=s.o[1]-upper.o[1],c=Math.cos(upper.a),n=Math.sin(upper.a),gap=dx*c+dz*n,shift=dz*c-dx*n,same=Math.cos(s.a-upper.a)>0?1:-1
     const at=(join(upper,mm(gap))-shift)*same
-    done.push({...upper,line,a:s.a,o:s.o,halls:[[at-8,at+8,at>0?-1:1,true]],rooms:[],flights:[],doors:[],trim:0x2f86d6})
+    done.push({...upper,line,a:s.a,o:s.o,halls:[[at-8,at+8,at>0?-1:1,true]],rooms:[],flights:[],doors:[],trim:parseInt(lines[line].color.slice(1),16)})
   }
   return done
 }

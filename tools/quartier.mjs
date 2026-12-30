@@ -259,7 +259,8 @@ const addArea=(kind,poly,name='')=>{
   const to=place(centre(p),p);if(to!==null)areas.push({kind,p,name,a:area(p),to})
 }
 for(const e of world){
-  if(e.type==='node')continue
+  // A waterway relation strings lines together: its water is mapped as areas elsewhere.
+  if(e.type==='node'||tag(e,'type')==='waterway')continue
   const l=tag(e,'leisure'),u=tag(e,'landuse'),n=tag(e,'natural'),h=tag(e,'amenity')
   const kind=n==='water'?5:['pitch','track'].includes(l)?2:l==='playground'?3:l==='swimming_pool'?5:h==='parking'?4
     :['park','garden','dog_park'].includes(l)||['grass','cemetery','forest','recreation_ground','meadow','allotments','village_green'].includes(u)||n==='wood'?1:0

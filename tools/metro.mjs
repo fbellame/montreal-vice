@@ -11,13 +11,13 @@ const {buildings,roads,pushDisc,indoors,nearestRoad,beyond,LIMIT,clamp}=city
 
 // In the order trains call at them, towards the end 1 of each line.
 const WANTED={
-  orange:{ref:'2',avant:['De La Savane','Namur','Plamondon','Côte-Sainte-Catherine','Snowdon','Villa-Maria','Vendôme','Lucien-L\'Allier','Bonaventure','Square-Victoria-OACI','Place d’Armes','Champ-de-Mars'],apres:['Jarry','Crémazie']},
+  orange:{ref:'2',avant:['De La Savane','Namur','Plamondon','Côte-Sainte-Catherine','Snowdon','Villa-Maria','Vendôme','Place Saint-Henri','Lionel-Groulx','Georges-Vanier','Lucien-L\'Allier','Bonaventure','Square-Victoria-OACI','Place d’Armes','Champ-de-Mars'],apres:['Jarry','Crémazie']},
   bleue:{ref:'5',avant:['Snowdon','Côte-des-Neiges','Université-de-Montréal'],apres:[]},
-  verte:{ref:'1',avant:['Atwater','Guy-Concordia','Peel','McGill','Place-des-Arts','Saint-Laurent'],apres:['Beaudry','Papineau','Frontenac']}
+  verte:{ref:'1',avant:['Angrignon','Monk','Jolicoeur','Charlevoix','Lionel-Groulx','Atwater','Guy-Concordia','Peel','McGill','Place-des-Arts','Saint-Laurent'],apres:['Beaudry','Papineau','Frontenac']}
 }
 // Metres of city between which the hand-drawn part of each line runs.
 const HAND={orange:[[-38.8,2607.2],[-65,-3400]],bleue:[[-3013,-1058],null],verte:[[-250.1,2002.8],[385,1991.1]]}
-const NAMES={'Place d’Armes':'Place-d’Armes','Lucien-L\'Allier':'Lucien-L’Allier'}
+const NAMES={'Place Saint-Henri':'Place-Saint-Henri','Place d’Armes':'Place-d’Armes','Lucien-L\'Allier':'Lucien-L’Allier'}
 const SPAN=95,EASE=150,TAIL=650
 const r1=v=>Math.round(v*10)/10,r3=v=>Math.round(v*1000)/1000,hypot=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const els=await subway(ville.date),spot=e=>e.lat?project(e.lat,e.lon):project((e.bounds.minlat+e.bounds.maxlat)/2,(e.bounds.minlon+e.bounds.maxlon)/2)
@@ -85,7 +85,7 @@ const out={voies:{},stations:[]},given=new Set()
 for(const [id,{ref,avant,apres}] of Object.entries(WANTED)){
   const track=middle(ref,id==='orange'?q=>-q[1]+(q[0]<-1000?-1e5+q[0]*-0:0):q=>q[0]);const hand=HAND[id]
   const all=[...avant,...apres].map(nom=>{
-    const e=els.find(e=>e.tags?.station==='subway'&&e.tags.name===nom);if(!e)throw Error('Station inconnue : '+nom)
+    const e=els.find(e=>e.tags?.station==='subway'&&e.tags.name?.replace(/^Station /,'')===nom);if(!e)throw Error('Station inconnue : '+nom)
     const c=spot(e),stops=els.filter(e=>e.tags?.railway==='stop'&&e.tags.name===nom).map(spot).filter(p=>hypot(p,track[near(track,p)])<4)
     const m=stops.length?[stops.reduce((s,q)=>s+q[0],0)/stops.length,stops.reduce((s,q)=>s+q[1],0)/stops.length]:c
     const i=near(track,m),part=track.slice(Math.max(0,i-40),i+41),n=part.length,x=part.reduce((s,q)=>s+q[0],0)/n,z=part.reduce((s,q)=>s+q[1],0)/n
@@ -93,7 +93,7 @@ for(const [id,{ref,avant,apres}] of Object.entries(WANTED)){
     let t=.5*Math.atan2(2*b,a-d),u=[Math.cos(t),Math.sin(t)];if((part.at(-1)[0]-part[0][0])*u[0]+(part.at(-1)[1]-part[0][1])*u[1]<0)u=[-u[0],-u[1]]
     return {nom,e:c,i,o:[r1(x),r1(z)],u}
   })
-  // Both lines of Snowdon lie side by side, exactly.
+  // Both lines of Snowdon, and of Lionel-Groulx, lie side by side, exactly.
   for(const s of all){const twin=out.stations.find(q=>q.nom===s.nom);if(twin){const v=[Math.sin(twin.a),-Math.cos(twin.a)],k=Math.sign(v[0]*s.u[0]+v[1]*s.u[1]);s.u=[v[0]*k,v[1]*k]}}
   // Straight along the platforms, then back to the surveyed track little by little.
   const shifted=track.map(q=>q.slice())
@@ -110,7 +110,7 @@ for(const [id,{ref,avant,apres}] of Object.entries(WANTED)){
     const a=Math.atan2(s.u[0],-s.u[1]),nom=NAMES[s.nom]||s.nom,portes=[]
     if(!given.has(s.nom))for(const p of doorsAt){
       const mine=els.filter(e=>e.tags?.station==='subway'&&e.tags.name).reduce((b,e)=>hypot(spot(e),p)<hypot(spot(b),p)?e:b)
-      if(hypot(p,s.o)>260||mine.tags.name.replace(/\W/g,'')!==s.nom.replace(/\W/g,'')&&hypot(spot(mine),s.e)>40)continue
+      if(hypot(p,s.o)>260||mine.tags.name.replace(/^Station /,'').replace(/\W/g,'')!==s.nom.replace(/\W/g,'')&&hypot(spot(mine),s.e)>40)continue
       const f=facade(p);if(!f){console.log('  sans façade :',nom,p.map(r1).join());continue}
       const dx=f.x-s.o[0],dz=f.z-s.o[1],c=Math.cos(a),n=Math.sin(a)
       portes.push({rues:streets(f),lieu:[r1(f.x),r1(f.z),r3(f.nx),r3(f.nz)],local:[r1(dx*c+dz*n),r1(dz*c-dx*n)],ecart:r1(Math.hypot(f.x-p[0],f.z-p[1]))})
