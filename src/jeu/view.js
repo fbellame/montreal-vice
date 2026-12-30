@@ -132,7 +132,7 @@ export function view(game){
     const x=p.x+Math.sin(a)*d,z=p.z-Math.cos(a)*d,side=tall?0:-2.4
     cam.position.set(x,(tall?2.6:2.2)+Math.sin(s/9)*.35+p.base,z);cam.fov=48;cam.rotation.order='YXZ'
     // Aim beside the car: the menu has the left of the picture.
-    cam.lookAt(p.x-Math.cos(a)*side,p.base+(tall?.6:1.5),p.z-Math.sin(a)*side)
+    cam.lookAt(p.x-Math.cos(a)*side,p.base+(tall?game.showcase==='garage'?-1.3:.6:1.5),p.z-Math.sin(a)*side)
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
   }
   function draw(dt,look=0){

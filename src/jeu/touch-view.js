@@ -53,7 +53,7 @@ export function touch({game,draw,press}){
     if(b?.dataset.hold){f.side='pedal';f.hold=b.dataset.hold;fingers.set(e.pointerId,f);buzz(8);pedals();return}
     if(b){
       buzz(10);b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),130)
-      if(b.dataset.tap==='KeyF')game.fire(null,game.car||thumb('left')?null:yaw);else press(b.dataset.tap)
+      if(b.dataset.tap==='KeyF')game.fire(null,game.car||thumb('left')?null:yaw);else if(b.dataset.tap==='out')game.getOut();else press(b.dataset.tap)
       return
     }
     f.side=e.clientX<innerWidth*.45&&!thumb('left')?'left':'right'
@@ -124,13 +124,13 @@ export function touch({game,draw,press}){
       if(!on)return
       const now=game.car?game.riding?'bike':'car':game.sheltered?'inside':'foot'
       if(now!==mode){mode=now;shown=0;root.dataset.mode=now;clear();for(const b of root.querySelectorAll('[data-'+(now==='bike'?'bike':'car')+']'))b.lastElementChild.textContent=b.dataset[now==='bike'?'bike':'car']}
-      const a=game.action,label=a?.label||''
+      const a=game.action,label=a&&a.type!=='exit'?a.label:''
       if(label!==act){act=label;el('act').hidden=!label;el('act').textContent=label}
       const n=game.ammo+(game.ammo>1?' bagels':' bagel');if(el('left-bagels').textContent!==n)el('left-bagels').textContent=n
       root.style.setProperty('--boost',game.boost);root.classList.toggle('low',game.stance==='crouch')
       el('u-gps').classList.toggle('on',!!game.guided);el('u-taxi').classList.toggle('on',!!game.jobs.taxi)
       el('u-taxi').hidden=now!=='car'||!!game.jobs.active;el('u-car').hidden=now==='inside'
-      const t=now==='foot'?'Mon char':'Dépanner';if(el('u-car').textContent!==t)el('u-car').textContent=t
+      const t=now==='foot'?'Mon char':'Dépanner';if(el('u-car').lastElementChild.textContent!==t)el('u-car').lastElementChild.textContent=t
       shown+=dt
       for(const i of [0,1]){const o=el('hint-'+i),v=!taught[now+i]&&shown<14&&!game.chat;if(o.hidden===v)o.hidden=!v;if(v&&o.textContent!==hints[now][i])o.textContent=hints[now][i]}
     }}

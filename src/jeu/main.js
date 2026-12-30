@@ -13,6 +13,7 @@ import {title} from './title.js'
 import {packs,prive,refused,turn,onFail} from './packs.js'
 import {wake,sound,toggle,fx} from '../audio.js'
 import {metres} from './gps.js'
+import {carte} from './carte-view.js'
 import {touch} from './touch-view.js'
 import {el,say,tactile,update,radar,atlas,promptAt,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
 import {view} from './view.js'
@@ -20,7 +21,7 @@ import {view} from './view.js'
 // Fonts are a nicety: never hold the game up for them.
 await Promise.race([Promise.all(['500 12px "Barlow Condensed"','600 34px "Barlow Condensed"','700 12px "Barlow Condensed"','700 30px Barlow','34px "Racing Sans One"','32px Yellowtail'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,3000))])
 await new Promise(r=>setTimeout(r,30))
-let until=0,open='title',tab='jobs',photo=false,look=0,drag=null,last=performance.now(),mute=false
+let until=0,open='title',tab='map',photo=false,look=0,drag=null,last=performance.now(),mute=false
 // The district one starts in has to stand before the game does.
 const KEY='montreal-vice:v1'
 let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch{}
@@ -68,27 +69,18 @@ const play=front.play
 onFail(p=>game.message('Pack « '+p.nom+' » désactivé : il est en panne','warn'))
 
 // ——— Menu
-const button=(label,run,cls='')=>{const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=()=>{run();panel();atlas(game)};return b}
+const button=(label,run,cls='')=>{const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=()=>{run();panel()};return b}
 const row=(title,note,...actions)=>{const d=document.createElement('div');d.className='row';const t=document.createElement('div'),s=document.createElement('strong'),q=document.createElement('p');s.textContent=title;q.textContent=say(note);t.append(s,q);d.append(t,...actions);return d}
 const buy=(price,run)=>()=>{if(game.cash<price){game.message('Il te manque '+(price-game.cash)+' $','warn');return}game.cash-=price;run();game.message('Installé   −'+price+' $','win')}
-const lead=m=>()=>{game.follow(m);refreshPath();toggleMenu();game.message('GPS : '+m.contact+' · '+m.name)}
-const guide=p=>()=>{if(!game.setDestination(p))game.message('Hors de la ville jouable','warn');else toggleMenu()}
 function panel(){
   for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===tab)
   document.querySelector('[data-tab=keys]').textContent=tactile()?'Gestes':'Touches'
-  const box=el('panel'),j=game.jobs;box.replaceChildren()
-  if(tab==='jobs'){
-    if(j.active)box.append(row(j.active.name,j.text,button('Abandonner',()=>j.finish(false,'Tu as laissé tomber.'))))
-    if(game.destination&&!j.active)box.append(row('GPS',(m=>m?m.contact+' · '+m.name:game.destination.name||'Ruelle')(game.destination.mission),button('Arrêter',()=>game.setDestination(null)),...game.destination.mission?[]:[button('En faire ma planque',()=>{game.setHome(game.destination);game.setDestination(null);game.message('Nouvelle planque : '+game.home.name,'win')})]))
-    // What can be done now, closest first; then what is done; then what waits.
-    const near=(a,b)=>dist(a.place,game.player)-dist(b.place,game.player),over=m=>j.done.includes(m.id)
-    for(const m of [...j.todo(game.player),...j.available.filter(over).sort(near)])box.append(row((over(m)?'✓ ':'')+m.name,m.contact+' · '+m.place.name+' · '+metres(dist(m.place,game.player)),...(j.active?[]:[
-      // For those who test a pack: be there at once.
-      ...(import.meta.env.DEV?[button('Sauter là',()=>{game.follow(m);game.begin(m.place);toggleMenu()})]:[]),
-      game.destination?.mission===m?button('GPS actif',()=>toggleMenu(),'on'):button('Y aller',lead(m))])))
-    for(const m of j.all.filter(m=>!j.open(m)))box.append(row('🔒 Mission à débloquer','Termine d’abord : '+m.needs.filter(id=>!j.done.includes(id)).map(id=>{const o=missions.find(o=>o.id===id);return o?j.open(o)?o.name:'la mission précédente':'une mission d’un pack absent'}).join(', ')))
-    box.append(row('Taxi','En char, appuie sur T : va chercher le client, arrête-toi pour qu’il monte, puis dépose-le à temps. Chaque course de suite paie plus. T pour arrêter.',...(j.active?[]:[button(j.taxi?'Arrêter':'Commencer',()=>{const was=j.taxi;j.toggleTaxi();if(!was&&j.taxi)toggleMenu()})])))
-    box.append(row('Planque',game.home.name,button('Y aller',guide(game.home))),row('Bagels dorés',game.found.size+' sur '+treasures.length+' trouvés dans les ruelles : dix par quartier. Ils apparaissent sur le radar de près.'))
+  el('menu').dataset.page=tab;el('purse').textContent=game.cash.toLocaleString('fr-CA')+' $'
+  // The garage shows the car itself; the other pages, the street as it changes.
+  game.showcase=open==='menu'&&tab==='garage'&&game.car===game.first&&!game.sheltered?'garage':false
+  const box=el('panel'),was=box.scrollTop;box.replaceChildren()
+  if(tab==='map'){
+    map.open(!mapped);mapped=true
   }else if(tab==='garage'){
     const colors=document.createElement('div');colors.className='paints'
     paints.forEach(([name,c],i)=>{const b=button('',()=>{if(game.paint===i)return;buy(150,()=>{game.paint=i;game.first.color=c})()},game.paint===i?'on':'');b.style.background='#'+c.toString(16).padStart(6,'0');b.title=name;b.setAttribute('aria-label',name);colors.append(b)})
@@ -120,21 +112,24 @@ function panel(){
     const s=document.createElement('small');s.textContent='Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics et limites des quartiers (CC BY 4.0). Contacts et missions fictifs.';box.append(s)
   }else{
     const d=document.createElement('dl');for(const [k,v] of tactile()?gestures:[['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['G','GPS vers la mission la plus proche ; encore G pour la suivante'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Radio'],['V','Son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}
-    box.append(d);if(tactile())box.append(row('Mode photo','Touche l’image pour en sortir',button('Ouvrir',()=>{toggleMenu();press('KeyP')})))
+    box.append(d);if(tactile())box.append(row('Mode photo','Touche l’image pour en sortir',(b=>{b.onclick=()=>{toggleMenu();press('KeyP')};return b})(button('Ouvrir',()=>{}))))
   }
+  box.scrollTop=was
 }
-const gestures=[['Pouce gauche','Volant en char, marche à pied. À fond : courir'],['Gaz','Monte le pouce jusqu’à Turbo, ou glisse-le sur Frein, sans le lever'],['Glisser','À droite de l’écran : regarder autour'],['Coup vers le haut','Sauter, à pied'],['Coup vers le bas','S’accroupir ou se relever'],['Toucher','Un contact pour lui parler, un char tout près pour monter, un passant pour lui lancer un bagel'],['GPS','La mission la plus proche ; encore pour la suivante'],['Dépanner','Remettre le char sur la rue. À pied, « Mon char » le fait livrer'],['Radar','Carte et menu']]
+const gestures=[['Pouce gauche','Volant en char, marche à pied. À fond : courir'],['Gaz','Monte le pouce jusqu’à Turbo, ou glisse-le sur Frein, sans le lever'],['Glisser','À droite de l’écran : regarder autour'],['Coup vers le haut','Sauter, à pied'],['Coup vers le bas','S’accroupir ou se relever'],['Toucher','Un contact pour lui parler, un char tout près pour monter, un passant pour lui lancer un bagel'],['Sortir','Le char freine et tu descends'],['GPS','La mission la plus proche ; encore pour la suivante'],['Dépanner','Remettre le char sur la rue. À pied, « Mon char » le fait livrer'],['Carte','Fais défiler les missions, ou touche un visage ou une rue ; écarte deux doigts pour zoomer']]
 const stations=['Silence','Radio Ruelle','La Main 88']
+let mapped=false
 function toggleMenu(){
   if(open==='title')return
-  open=open==='menu'?null:'menu';keys.clear();thumbs.clear();el('menu').hidden=open!=='menu'
-  if(open){showCity();panel();atlas(game);el('legend').textContent=tactile()?'Touche pour tracer un itinéraire · écarte deux doigts pour zoomer':'Clique pour tracer un itinéraire · molette pour zoomer · glisse pour déplacer'}
-  else document.activeElement?.blur()
+  open=open==='menu'?null:'menu';keys.clear();thumbs.clear();el('menu').hidden=open!=='menu';el('hud').hidden=!!open;document.body.classList.toggle('paused',!!open)
+  if(open){tab='map';mapped=false;panel()}
+  else{game.showcase=false;game.preview=null;map.halt();refreshPath();document.activeElement?.blur()}
 }
-for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;panel()}
+const map=carte({game,close:()=>{if(open==='menu')toggleMenu()},dev:import.meta.env.DEV})
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;panel();el('panel').scrollTop=0}
 el('continue').onclick=el('radar-button').onclick=toggleMenu
-const zoom=(k,e)=>{const b=e&&mapPoint(e);camera.s=Math.max(widest(),Math.min(5,camera.s*k));if(b){const c=mapPoint(e);camera.x+=b.x-c.x;camera.z+=b.z-c.z}atlas(game)}
-el('zoom-in').onclick=()=>zoom(1.5);el('zoom-out').onclick=()=>zoom(1/1.5);el('center').onclick=()=>{camera.x=game.player.x;camera.z=game.player.z;camera.s=Math.max(camera.s,.62);atlas(game)};el('city').onclick=()=>{showCity();atlas(game)}
+const zoom=(k,e)=>{map.halt();const b=e&&mapPoint(e);camera.s=Math.max(widest(),Math.min(5,camera.s*k));if(b){const c=mapPoint(e);camera.x+=b.x-c.x;camera.z+=b.z-c.z}atlas(game)}
+el('center').onclick=()=>map.me();el('city').onclick=()=>map.city()
 el('map').addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0016),e)},{passive:false})
 let pan=null
 const tips=new Map(),spread=()=>{const [a,b]=[...tips.values()];return {d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2}}
@@ -143,17 +138,12 @@ el('map').addEventListener('pointercancel',e=>{lift(e);pan=null})
 el('map').onpointerdown=e=>{tips.set(e.pointerId,e);if(tips.size===2)pan=null;if(tips.size>1)return;el('map').setPointerCapture(e.pointerId);pan={x:e.clientX,y:e.clientY,cx:camera.x,cz:camera.z,far:0}}
 el('map').onpointermove=e=>{
   if(tips.size===2&&tips.has(e.pointerId)){const a=spread();tips.set(e.pointerId,e);const b=spread();camera.x-=(b.clientX-a.clientX)/camera.s;camera.z-=(b.clientY-a.clientY)/camera.s;zoom(b.d/a.d,b);return}
-  if(open==='title')front.hover(e);if(!pan)return;const dx=e.clientX-pan.x,dy=e.clientY-pan.y;pan.far=Math.max(pan.far,Math.hypot(dx,dy));if(pan.far>5){camera.x=pan.cx-dx/camera.s;camera.z=pan.cz-dy/camera.s;atlas(game)}}
+  if(open==='title')front.hover(e);if(!pan)return;const dx=e.clientX-pan.x,dy=e.clientY-pan.y;pan.far=Math.max(pan.far,Math.hypot(dx,dy));if(pan.far>5){map.halt();camera.x=pan.cx-dx/camera.s;camera.z=pan.cz-dy/camera.s;atlas(game)}}
 el('map').onpointerup=e=>{
   lift(e)
   const click=pan&&pan.far<=5;pan=null;if(!click)return
   if(open==='title'){front.pick(e);return}
-  if(game.jobs.active||game.jobs.taxi){game.message('Termine d’abord ta course ou ta mission','warn');return}
-  // On a contact's pin, the GPS leads to the mission itself.
-  const at=mapPoint(e),m=game.jobs.available.find(m=>dist(m.place,at)*camera.s<16)
-  if(m)game.follow(m)
-  else if(!game.setDestination(at)){game.message('Hors de la ville jouable','warn');return}
-  game.path=null;game.timers.path=0;tab='jobs';refreshPath();panel();atlas(game)
+  map.touch(e)
 }
 import {route} from './city.js'
 function refreshPath(){game.path=game.target?route(game.player,game.target):null}
@@ -167,7 +157,7 @@ function press(code){
   if(game.chat){if(code==='KeyE'||code==='Enter'||code==='Space')game.next();else if(code==='Escape'||code==='Digit2')game.answer(1);else if(code==='Digit1')game.answer(0);keys.clear();return}
   if(code==='KeyM'||code==='Escape'){toggleMenu();return}
   if(code==='KeyV'){mute=toggle();game.message(mute?'Son coupé':'Son activé');return}
-  if(open)return
+  if(open){if(tab==='map'){if(code==='ArrowLeft')map.turn(-1);else if(code==='ArrowRight')map.turn(1);else if(code==='Enter')map.go()}return}
   if(code==='KeyN'){game.sky=(game.sky+1)%4;game.message(['Cycle jour et nuit','Plein jour','Fin du jour','Nuit'][game.sky]);return}
   if(code==='KeyK'){game.season=(game.season+1)%3;game.message(['Été','Automne','Hiver : ça glisse !'][game.season]);return}
   if(code==='KeyB'){game.radio=(game.radio+1)%3;game.message(stations[game.radio]);return}
@@ -227,6 +217,8 @@ function frame(now){
     const heading=draw(dt,held('KeyL')?Math.PI:thumbs.on&&!open&&!photo?thumbs.look(dt):look)
     if(!open){update(game);thumbs.draw(dt);pinTarget(game,draw.project);promptAt(game,draw.project);if((tick^=1))radar(game,heading)}
   }
+  else if(tab==='map')map.tick(dt)
+  else draw(dt)
   if(now>until)el('toast').hidden=true
   requestAnimationFrame(frame)
 }

@@ -83,8 +83,10 @@ export class Game{
     this.home={x:q.x,z:q.z,name:name||q.road.name||'Ruelle',set:true}
     return true
   }
+  // The closest street, within the city one can play in.
+  snap(p){const q=nearestRoad(p,()=>true);return q&&beyond(q.x,q.z)<=LIMIT?{x:q.x,z:q.z,name:q.road.name}:null}
   setDestination(p){
-    if(p){const q=nearestRoad(p,()=>true);if(!q||beyond(q.x,q.z)>LIMIT)return false;this.destination={x:q.x,z:q.z,name:q.road.name}}
+    if(p){const q=this.snap(p);if(!q)return false;this.destination=q}
     else this.destination=null
     this.path=null;this.timers.path=0
     return true
@@ -148,7 +150,7 @@ export class Game{
   interact(){
     if(this.chat){this.next();return}
     const a=this.action
-    if(!a){if(this.car)this.message('Ralentis pour descendre','warn');return}
+    if(!a){this.getOut();return}
     if(a.type==='talk'){
       const m=a.mission,again=this.jobs.done.includes(m.id)
       const at=spot(m,this.player)||{...m.place,a:0};this.said=null
@@ -212,7 +214,7 @@ export class Game{
     if(c.cop){this.cops=this.cops.filter(o=>o!==c);c.cop=false}
     if(!this.loose.includes(c))this.loose.push(c)
     if(from)this.addPed(c.x-Math.cos(c.a)*2,c.z-Math.sin(c.a)*2,{flee:9,base:c.base})
-    this.car=c;c.speed=0;c.drift=0;this.stance='stand';this.height=this.lift=0
+    this.halting=false;this.car=c;c.speed=0;c.drift=0;this.stance='stand';this.height=this.lift=0
     if(quiet)return
     if(!c.mine){
       c.mine=true
@@ -220,7 +222,13 @@ export class Game{
       if(witness){this.wanted(1);this.message('Un témoin a appelé le 911','alert')}else this.message(specs[c.style].name)
     }else this.message(c.style===5?'BIXI · pédale !':specs[c.style].name)
   }
+  // Out of the car, at any speed: it brakes first. The gas changes one's mind.
+  getOut(){
+    if(!this.car||this.chat||this.fall>0||this.jobs.hold>0)return
+    if(Math.abs(this.car.speed)<3)this.leave();else this.halting=true
+  }
   leave(){
+    this.halting=false
     const c=this.car,cs=Math.cos(c.a),sn=Math.sin(c.a),side=c.style===5?1:2.05
     const spots=[[-side,0],[side,0],[-side,2],[side,2],[0,specs[c.style].half+1],[0,-specs[c.style].half-1]]
       .map(([s,e])=>({x:c.x+s*cs-e*sn,z:c.z+s*sn+e*cs}))
@@ -429,6 +437,11 @@ export class Game{
   }
   drive(dt,k){
     const c=this.car,spec=specs[c.style],v=Math.abs(c.speed),bike=c.style===5
+    if(this.halting){
+      if(k.up)this.halting=false
+      else if(v<1.5){this.leave();if(!this.car)return}
+      else{k={...k,down:false,turbo:false};c.speed-=Math.sign(c.speed)*Math.min(v,dt*24)}
+    }
     const throttle=c.dead||this.jobs.hold>0?0:Number(!!k.up)-Number(!!k.down),steer=k.steer??Number(!!k.right)-Number(!!k.left)
     const mine=c===this.first,kit=mine&&this.owned.kit,tank=mine&&this.owned.tank
     this.nitro=!!(k.turbo&&k.up&&this.boost>0&&c.speed>=0&&!c.dead&&!(this.jobs.hold>0))

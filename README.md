@@ -26,6 +26,7 @@ Les façades, les intérieurs du métro et une partie des étages sont estimés.
 - **Pouce gauche** : volant en char, marche à pied (à fond pour courir).
 - **Pouce droit en char** : Gaz, et le pouce monte jusqu'à Turbo ou glisse sur Frein sans se lever.
 - **À droite de l'écran, à pied** : glisser pour regarder, un coup vers le haut pour sauter, vers le bas pour s'accroupir.
+- **Sortir** : le char freine, puis tu descends.
 - **Toucher la ville** : un contact pour lui parler, un char tout près pour monter, un passant pour lui lancer un bagel.
 
 ## Développer

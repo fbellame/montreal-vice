@@ -21,10 +21,27 @@ function pin(ctx,x,y,r,color,label){
   if(label){ctx.fillStyle='#17140f';ctx.font='700 '+r*1.35+'px "Barlow Condensed"';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y+r*.08)}
 }
 function arrow(ctx,x,y,a,s){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#fff';ctx.strokeStyle='#17140f';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(0,-s);ctx.lineTo(s*.75,s*.8);ctx.lineTo(0,s*.42);ctx.lineTo(-s*.75,s*.8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
+// A contact's face, as on a sticker.
+export function face(ctx,x,y,r,l,ring='#17140f'){
+  const has=k=>l.avec.includes(k),u=r/10,box=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x+a*u,y+b*u,w*u,h*u)}
+  ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle='#f4ead8';ctx.fill();ctx.clip()
+  if(l.coiffure==='long')box(-5.4,-5.5,10.8,11,l.cheveux)
+  if(l.coiffure==='chignon')box(-2,-9.4,4,3.4,l.cheveux)
+  box(-8,5.4,16,6,has('dossard')?'#f07a1c':l.haut);if(has('tablier'))box(-3.6,6,7.2,5,'#e9e2d2');if(has('foulard'))box(-4.4,4.4,8.8,2.4,l.accent)
+  box(-1.8,2.5,3.6,3.6,l.peau);box(-4.4,-5,8.8,9.2,l.peau)
+  if(l.coiffure!=='chauve'){box(-4.8,-6.6,9.6,2.8,l.cheveux);box(-4.8,-5,1.2,4,l.cheveux);box(3.6,-5,1.2,4,l.cheveux)}
+  if(has('tuque')){box(-5,-7.6,10,4,l.accent);box(-5.3,-4.6,10.6,1.5,'#f4ead8')}
+  if(has('casquette')){box(-5,-7,10,3.4,l.accent);box(-5,-4,12,1.2,l.accent)}
+  if(has('barbe'))box(-4.4,1.4,8.8,3.4,l.cheveux)
+  box(-2.8,-1.6,1.4,1.7,'#1b1613');box(1.4,-1.6,1.4,1.7,'#1b1613')
+  if(has('lunettes')){ctx.strokeStyle='#1b1613';ctx.lineWidth=.8*u;ctx.strokeRect(x-3.9*u,y-2.6*u,3.3*u,3.3*u);ctx.strokeRect(x+.6*u,y-2.6*u,3.3*u,3.3*u)}
+  if(has('moustache'))box(-2.6,1.3,5.2,1.2,l.cheveux);else box(-1.5,2.4,3,.7,'#7a3b2e')
+  ctx.restore();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.lineWidth=r*.16;ctx.strokeStyle=ring;ctx.stroke()
+}
 export function points(g,close=true){
   const list=[]
-  if(!g.jobs.active)for(const m of g.jobs.available)list.push({...m.place,color:g.jobs.done.includes(m.id)?'#8f867b':'#ff6a45',label:m.contact[0],edge:m===g.jobs.contact,name:m.contact+' · '+m.name})
-  list.push({x:g.home.x,z:g.home.z,color:'#4fe0b0',label:'P',name:'Planque'})
+  if(!g.jobs.active)for(const m of g.jobs.available)list.push({...m.place,color:g.jobs.done.includes(m.id)?'#8f867b':'#ff6a45',label:m.contact[0],mission:m,look:m.look,edge:m===g.jobs.contact,name:m.contact+' · '+m.name})
+  list.push({x:g.home.x,z:g.home.z,color:'#4fe0b0',label:'P',home:true,name:'Planque'})
   for(const s of gas)list.push({x:s.x,z:s.z,color:'#f2b632',label:'E',name:'Essence '+s.name+' · '+s.street})
   for(const o of g.pins)if(!o.pack.failed)list.push({x:o.x,z:o.z,color:o.color,label:o.label,name:o.name})
   // From afar one mark per station; close up, every door.
@@ -91,9 +108,15 @@ const regions=quartiers.map((q,i)=>{
 })
 const whole=['x0','z0','x1','z1'].map((k,i)=>Math[i<2?'min':'max'](...regions.map(r=>r[k])))
 // The scale that shows every district at once.
-const fit=()=>{const b=el('map').getBoundingClientRect();return Math.min(b.width/(whole[2]-whole[0]),b.height/(whole[3]-whole[1]))*.92}
+// What the tabs and the card leave of the screen; `at` puts a place in its middle.
+export function frame(){
+  const m=el('map').getBoundingClientRect(),c=el('card').getBoundingClientRect(),aside=innerWidth>innerHeight&&innerHeight<560
+  const l=c.width&&aside?c.right:0,t=c.width?58:0,b=c.width?aside?0:m.bottom-c.top:70,w=m.width-l,h=m.height-t-b
+  return {w,h,at:(p,s)=>({x:p.x-l/2/s,z:p.z-(t-b)/2/s,s})}
+}
+const fit=()=>{const b=frame();return Math.min(b.w/(whole[2]-whole[0]),b.h/(whole[3]-whole[1]))*.94}
 export const widest=()=>Math.min(.16,fit()*.8)
-export function showCity(){camera.x=(whole[0]+whole[2])/2;camera.z=(whole[1]+whole[3])/2;camera.s=fit()}
+export function showCity(){Object.assign(camera,frame().at({x:(whole[0]+whole[2])/2,z:(whole[1]+whole[3])/2},fit()))}
 export function atlas(g){
   const c=el('map'),b=c.getBoundingClientRect(),k=Math.min(2,devicePixelRatio)
   if(c.width!==Math.round(b.width*k)||c.height!==Math.round(b.height*k)){c.width=Math.round(b.width*k);c.height=Math.round(b.height*k)}
@@ -112,7 +135,8 @@ export function atlas(g){
   subway(ctx,Math.max(4,3*k/s))
   for(const r of regions){ctx.globalAlpha=far?.9:.45;ctx.strokeStyle=r.tint;ctx.lineWidth=(far?2:1.5)/s*k;ctx.stroke(r.shape)}ctx.globalAlpha=1
   ctx.strokeStyle='#ff6a4588';ctx.lineWidth=2.5/s*k;ctx.setLineDash([14/s,9/s]);ctx.stroke(edge);ctx.setLineDash([])
-  if(g.path&&g.target){ctx.strokeStyle=ink.route;ctx.lineWidth=Math.max(7,5*k/s);ctx.beginPath();line(ctx,g.path);ctx.stroke()}
+  const way=g.preview||g.target&&g.path
+  if(way?.length){ctx.beginPath();line(ctx,way);ctx.strokeStyle='#17140f';ctx.lineWidth=Math.max(12,9*k/s);ctx.stroke();ctx.strokeStyle=ink.route;ctx.lineWidth=Math.max(7,5*k/s);ctx.stroke()}
   ctx.setTransform(1,0,0,1,0,0)
   const used=[],size=12.5*k;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round'
   if(far)for(const r of regions){
@@ -128,13 +152,22 @@ export function atlas(g){
     if(used.some(q=>Math.abs(q.x-x)<q.a+a&&Math.abs(q.y-y)<q.h+h||q.name===l.name&&Math.hypot(q.x-x,q.y-y)<430*k))continue
     used.push({x,y,a,h,name:l.name});ctx.save();ctx.translate(x,y);ctx.rotate(l.t);ctx.strokeStyle='#1f1c1b';ctx.lineWidth=4*k;ctx.strokeText(l.name,0,0);ctx.fillStyle='#f4ead8';ctx.fillText(l.name,0,0);ctx.restore()
   }
-  for(const o of points(g,camera.s>.9))if(!far||o.label!=='E')pin(ctx,X(o.x),Y(o.z),10*k,o.color,o.label)
+  // Faces last: they are what one looks for.
+  const marks=points(g,camera.s>.9),picked=camera.pick
+  for(const o of marks)if(!o.mission&&(!far||o.label==='P'||o.label==='M'))pin(ctx,X(o.x),Y(o.z),(far&&o.label==='M'?7:11)*k,o.color,o.label)
+  for(const o of marks)if(o.mission&&o.mission!==camera.mission){ctx.globalAlpha=g.jobs.done.includes(o.mission.id)?.55:1;face(ctx,X(o.x),Y(o.z),15*k,o.look);ctx.globalAlpha=1}
   if(g.destination)pin(ctx,X(g.destination.x),Y(g.destination.z),8*k,ink.route)
   if(g.jobs.target)pin(ctx,X(g.jobs.target.x),Y(g.jobs.target.z),8*k,ink.route)
   arrow(ctx,X(g.player.x),Y(g.player.z),g.player.a,11*k)
-  // Legend
-  ctx.fillStyle='#171310e0';ctx.fillRect(12*k,12*k,196*k,76*k);ctx.textAlign='left';ctx.font='600 '+13*k+'px "Barlow Condensed"'
+  if(picked){
+    const x=X(picked.x),y=Y(picked.z);ctx.fillStyle=ink.route;ctx.strokeStyle='#17140f';ctx.lineWidth=2.5*k;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-9*k,y-17*k);ctx.lineTo(x+9*k,y-17*k);ctx.closePath();ctx.fill();ctx.stroke()
+    if(camera.mission)face(ctx,x,y-34*k,22*k,camera.mission.look,ink.route);else pin(ctx,x,y-27*k,13*k,ink.route,'')
+  }
+  if(camera.s<=.3||W<900*k||el('menu').classList.contains('pick'))return
+  // Bike lanes, once they show.
+  ctx.translate(12*k,H-92*k);ctx.shadowColor='#000';ctx.shadowBlur=5*k;ctx.textAlign='left';ctx.font='600 '+13*k+'px "Barlow Condensed"'
   VELO.forEach(([,c,name,d],i)=>{const y=(28+i*22)*k;ctx.strokeStyle=c;ctx.lineWidth=3.4*k;ctx.lineCap='round';ctx.setLineDash(d.map(v=>v*3.4*k));ctx.beginPath();ctx.moveTo(24*k,y);ctx.lineTo(52*k,y);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#f4ead8';ctx.fillText(name,62*k,y)})
+  ctx.shadowBlur=0
 }
 export function mapPoint(e){const b=el('map').getBoundingClientRect();return {x:camera.x+(e.clientX-b.left-b.width/2)/camera.s,z:camera.z+(e.clientY-b.top-b.height/2)/camera.s}}
 

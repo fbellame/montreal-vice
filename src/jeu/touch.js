@@ -24,5 +24,5 @@ export function under(list,x,y,reach=46){
   return best
 }
 // The game speaks of keys; a phone has none.
-const words=[['Arrête-toi et descends avec E','Arrête-toi et touche Descendre'],['E pour descendre, R pour la remorqueuse','touche Descendre ou Dépanner'],['Arrête-toi et appuie sur E','Arrête-toi et touche la personne'],['G : m’y guider','GPS pour y aller'],['T pour recommencer','Touche Taxi pour recommencer'],['En char, appuie sur T :','En char, touche Taxi :'],[' T pour arrêter.',' Touche encore Taxi pour arrêter.']]
+const words=[['Arrête-toi et descends avec E','Arrête-toi et touche Sortir'],['E pour descendre, R pour la remorqueuse','touche Sortir ou Dépanner'],['Arrête-toi et appuie sur E','Arrête-toi et touche la personne'],['G : m’y guider','GPS pour y aller'],['T pour recommencer','Touche Taxi pour recommencer'],['En char, appuie sur T :','En char, touche Taxi :'],[' T pour arrêter.',' Touche encore Taxi pour arrêter.']]
 export const plain=t=>words.reduce((s,[a,b])=>s.replace(a,b),t)

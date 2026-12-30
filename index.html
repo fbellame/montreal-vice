@@ -21,12 +21,13 @@ setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération g
   <div id="touch">
     <div id="stick"><i></i></div>
     <p id="hint-0" hidden></p><p id="hint-1" hidden></p>
-    <div id="utils"><button data-tap="KeyG" id="u-gps">GPS</button><button data-tap="KeyT" id="u-taxi">Taxi</button><button data-tap="KeyR" id="u-car">Mon char</button></div>
+    <div id="utils"><button data-tap="KeyM"><svg viewBox="0 0 24 24"><path d="M3 6l6-2.5 6 2.5 6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5" class="trait"/></svg><span>Carte</span></button><button data-tap="KeyG" id="u-gps"><svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.500 21z"/></svg><span>GPS</span></button><button data-tap="KeyT" id="u-taxi"><svg viewBox="0 0 24 24"><path d="M9 3h6v3h2l2.500 5H21v7h-2v2h-3v-2H8v2H5v-2H3v-7h1.500L7 6h2zM8.300 8 7 11h10l-1.300-3z" fill-rule="evenodd"/></svg><span>Taxi</span></button><button data-tap="KeyR" id="u-car"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.600-5.900M20 3v5h-5" class="trait"/></svg><span></span></button></div>
     <button id="act" data-tap="KeyE" hidden></button>
     <button class="b-gas" data-hold="gas" data-car="Gaz" data-bike="Pédaler"><svg viewBox="0 0 24 24"><path d="M12 4 5 12h4v8h6v-8h4z"/></svg><span></span></button>
     <button class="b-brake" data-hold="brake" data-car="Frein" data-bike="Frein"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg><span></span></button>
     <button class="b-turbo" data-hold="turbo" data-car="Turbo" data-bike="Sprint"><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></svg><span></span></button>
     <button class="b-drift" data-hold="drift"><svg viewBox="0 0 24 24"><path d="M8 21c-3-5 7-7 3-12M14 21c-3-5 7-7 3-12M6 7l4-4 4 4M12 7l4-4 4 4" class="trait"/></svg><span>Déraper</span></button>
+    <button class="b-out" data-tap="out"><svg viewBox="0 0 24 24"><path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4" class="trait"/></svg><span>Sortir</span></button>
     <button class="b-jump" data-tap="Space"><svg viewBox="0 0 24 24"><path d="m5 13 7-8 7 8M5 20l7-8 7 8" class="trait"/></svg><span>Sauter</span></button>
     <button class="b-low" data-tap="KeyC"><svg viewBox="0 0 24 24"><path d="m5 8 7 8 7-8" class="trait"/></svg><span>Se baisser</span></button>
     <button class="b-bagel" data-tap="KeyF"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.6" class="trait fat"/></svg><span id="left-bagels"></span></button>
@@ -81,12 +82,18 @@ setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération g
 <div id="subtitle" aria-live="polite" hidden><b id="who"></b><p id="speech"></p></div>
 <div id="choices" hidden></div>
 <section id="menu" aria-label="Carte et menu" hidden>
-  <div id="atlas"><canvas id="map"></canvas><div id="map-tools"><button id="zoom-in" aria-label="Zoomer">+</button><button id="zoom-out" aria-label="Dézoomer">−</button><button id="center" aria-label="Me centrer" title="Me centrer">◎</button><button id="city" aria-label="Voir toute la ville" title="Voir toute la ville">⛶</button></div><p id="legend"></p><div id="here" hidden></div><button id="map-back"><kbd>Échap</kbd>Retour</button></div>
-  <aside>
-    <nav role="tablist"><button data-tab="jobs">Contacts</button><button data-tab="garage">Garage</button><button data-tab="options">Réglages</button><button data-tab="keys">Touches</button></nav>
-    <div id="panel"></div>
-    <button id="continue" class="main">Reprendre</button>
-  </aside>
+  <div id="atlas"><canvas id="map"></canvas><p id="legend"></p><div id="here" hidden></div><button id="map-back"><kbd>Échap</kbd>Retour</button></div>
+  <div id="card">
+    <button id="card-before" aria-label="Précédent">‹</button>
+    <div aria-live="polite"><canvas id="card-face" width="144" height="144"></canvas><small id="card-who"></small><strong id="card-title"></strong><p id="card-sub"></p><b id="card-pay"></b></div>
+    <button id="card-after" aria-label="Suivant">›</button>
+    <div id="card-acts"></div>
+  </div>
+  <div id="map-tools"><button id="center" class="pad" aria-label="Où je suis" title="Où je suis"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" class="trait"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" class="trait"/></svg></button><button id="city" class="pad" aria-label="Toute la ville" title="Toute la ville"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" class="trait"/></svg></button></div>
+  <div id="panel"></div>
+  <nav role="tablist"><button data-tab="map">Carte</button><button data-tab="garage">Garage</button><button data-tab="options">Réglages</button><button data-tab="keys">Touches</button></nav>
+  <output id="purse"></output>
+  <button id="continue" class="pad" aria-label="Reprendre" title="Reprendre (M)"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" class="trait"/></svg></button>
 </section>
 <script type="module" src="/src/jeu/main.js"></script>
 </body>
