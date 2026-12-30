@@ -1,6 +1,7 @@
 import {defineConfig} from 'vite'
 import {existsSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
 import {basename,join,resolve} from 'node:path'
+import {gzipSync} from 'node:zlib'
 
 // Private packs, listed in packs.local.json, are served by `npm run dev` and
 // built by `npm run build:prive`. `npm run build` never sees them: that is what
@@ -27,6 +28,8 @@ function prives(on){
     }
   }}
 }
+// Every browser that runs the game reads woff2: leave the older copies out.
+const fonts={name:'woff2-only',enforce:'pre',transform:(code,id)=>/@fontsource.*\.css/.test(id)?{code:code.replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]woff['"]\)/g,''),map:null}:null}
 // Besides the site, dist/ gets montreal-vice.html: everything in one file, to
 // be opened with a double click and played offline.
 const offline=prive=>({
@@ -34,8 +37,8 @@ const offline=prive=>({
   apply:'build',
   writeBundle({dir}){
     const read=file=>readFileSync(join(dir,file),'utf8')
-    // Maps travel inside the page: a file opened from disk cannot fetch others.
-    const maps=readdirSync('quartiers').filter(id=>existsSync(join('quartiers',id,'decor.json'))).map(id=>'<script type="application/json" id="decor-'+id+'">'+readFileSync(join('quartiers',id,'decor.json'),'utf8').replace(/</g,'\\u003c')+'</script>').join('\n')
+    // Maps travel inside the page, compressed: a file opened from disk cannot fetch others.
+    const maps=readdirSync('quartiers').filter(id=>existsSync(join('quartiers',id,'decor.json'))).map(id=>'<script type="text/plain" id="decor-'+id+'">'+gzipSync(readFileSync(join('quartiers',id,'decor.json')),{level:9}).toString('base64')+'</script>').join('\n')
     const html=read('index.html')
       .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/,(_,file)=>'<style>'+read(file)+'</style>')
       .replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/,(_,file)=>maps+'<script type="module">'+read(file).replace(/<\/script/gi,'<\\/script')+'</script>')
@@ -58,6 +61,6 @@ export default defineConfig(({command,mode,isPreview})=>{
       chunkSizeWarningLimit:3200,
       rolldownOptions:{output:{codeSplitting:false}}
     },
-    plugins:[plugin,offline(prive)]
+    plugins:[fonts,plugin,offline(prive)]
   }
 })

@@ -13,7 +13,10 @@ export const sources=Object.keys(rues).sort().map(path=>{
   return {pack,rues:rues[path],retouches:retouches[at('retouches.json')]||{},async decor(){
     // The offline copy carries everything in the page itself.
     const inside=document.getElementById('decor-'+pack.id)
-    if(inside)return JSON.parse(inside.textContent)
+    if(inside){
+      const bytes=Uint8Array.from(atob(inside.textContent),c=>c.charCodeAt(0))
+      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+    }
     const r=await fetch(decors[at('decor.json')]);if(!r.ok)throw Error(pack.id+' : '+r.status)
     return r.json()
   }}

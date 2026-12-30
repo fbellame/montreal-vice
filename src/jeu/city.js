@@ -72,20 +72,57 @@ export const limits=(()=>{
 })()
 export const extent=quartiers.flatMap(q=>q.rings).reduce((r,{box:b})=>[Math.min(r[0],b[0]),Math.min(r[1],b[1]),Math.max(r[2],b[2]),Math.max(r[3],b[3])],[1e9,1e9,-1e9,-1e9])
 const holds=(q,x,z)=>q.rings.some(({p,box:b})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&within(p,x,z))
-function nearestEdge(edges,x,z,out){
+// Borders have thousands of corners and are asked about all the time: sort
+// their edges in squares, and look only at the squares around the question.
+const PLOT=200,plot=(i,j)=>i*4096+j
+function borders(edges){
+  const cells=new Map();let i0=1e9,j0=1e9,i1=-1e9,j1=-1e9
+  for(const e of edges){
+    const [a,b]=e,[x0,x1,z0,z1]=[Math.min(a.x,b.x),Math.max(a.x,b.x),Math.min(a.z,b.z),Math.max(a.z,b.z)].map(v=>Math.floor(v/PLOT))
+    for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){const k=plot(i,j),c=cells.get(k);if(c)c.push(e);else cells.set(k,[e])}
+    i0=Math.min(i0,x0);i1=Math.max(i1,x1);j0=Math.min(j0,z0);j1=Math.max(j1,z1)
+  }
+  return {cells,i0,i1,j0,j1}
+}
+function nearestEdge({cells,i0,i1,j0,j1},x,z,out,cap=Infinity){
+  const I=Math.floor(x/PLOT),J=Math.floor(z/PLOT),last=Math.max(Math.abs(I-i0),Math.abs(I-i1),Math.abs(J-j0),Math.abs(J-j1))
+  // How far one can go from here without leaving the middle square.
+  const room=Math.min(x-I*PLOT,(I+1)*PLOT-x,z-J*PLOT,(J+1)*PLOT-z)
   let best=Infinity
-  for(const [a,b] of edges){
-    const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),d=Math.hypot(x-a.x-dx*t,z-a.z-dz*t)
-    if(d<best){best=d;if(out){out.x=a.x+dx*t;out.z=a.z+dz*t}}
+  const look=(i,j)=>{
+    const c=cells.get(plot(i,j));if(c)for(const [a,b] of c){
+      const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),d=Math.hypot(x-a.x-dx*t,z-a.z-dz*t)
+      if(d<best){best=d;if(out){out.x=a.x+dx*t;out.z=a.z+dz*t}}
+    }
+  }
+  // Square rings, outwards, until nothing further could be closer.
+  for(let r=Math.max(0,i0-I,I-i1,j0-J,J-j1);r<=last&&Math.min(best,cap)>room+(r-1)*PLOT;r++){
+    const a=Math.max(i0,I-r),b=Math.min(i1,I+r)
+    for(let j=Math.max(j0,J-r);j<=Math.min(j1,J+r);j++){
+      if(j===J-r||j===J+r)for(let i=a;i<=b;i++)look(i,j)
+      else{if(I-r>=i0)look(I-r,j);if(r&&I+r<=i1)look(I+r,j)}
+    }
   }
   return best
 }
-// Distance past the limit of the installed city (0 inside), with the closest border point.
-export const beyond=(x,z,out)=>quartiers.some(q=>holds(q,x,z))?0:nearestEdge(limits,x,z,out)
+for(const q of quartiers)q.edges=borders(q.rings.flatMap(({p})=>p.map((b,i)=>[p.at(i-1),b])))
+const outline=borders(limits),crossed=new Set(quartiers.flatMap(q=>[...q.edges.cells.keys()])),whole=new Map()
+// The district that holds a point. A square no border crosses has one answer.
+function holder(x,z){
+  const i=Math.floor(x/PLOT),j=Math.floor(z/PLOT),k=plot(i,j)
+  if(crossed.has(k))return quartiers.find(q=>holds(q,x,z))
+  if(!whole.has(k))whole.set(k,quartiers.find(q=>holds(q,(i+.5)*PLOT,(j+.5)*PLOT)))
+  return whole.get(k)
+}
+// Distance past the limit of the installed city (0 inside), with the closest
+// border point. Past `cap`, anything larger than it will do.
+export const beyond=(x,z,out,cap)=>holder(x,z)?0:nearestEdge(outline,x,z,out,cap)
 export const LIMIT=100
-for(const q of quartiers)q.edges=q.rings.flatMap(({p})=>p.map((b,i)=>[p.at(i-1),b]))
+// Never more than the distance to a district, and much quicker.
+for(const q of quartiers)q.box=box(q.rings.flatMap(({box:b})=>[{x:b[0],z:b[1]},{x:b[2],z:b[3]}]))
+const wide=({box:b},p)=>Math.hypot(Math.max(b[0]-p.x,0,p.x-b[2]),Math.max(b[1]-p.z,0,p.z-b[3]))
 export const distanceTo=(q,p)=>holds(q,p.x,p.z)?0:nearestEdge(q.edges,p.x,p.z)
-export const quartierAt=p=>quartiers.find(q=>holds(q,p.x,p.z))||quartiers.reduce((a,b)=>distanceTo(a,p)<=distanceTo(b,p)?a:b)
+export const quartierAt=p=>holder(p.x,p.z)||quartiers.reduce((a,b)=>distanceTo(a,p)<=distanceTo(b,p)?a:b)
 
 // A hashed grid holding references to anything with a bounding box.
 export class Grid{
@@ -291,7 +328,7 @@ export const trees=[],lamps=[],poles=[],heads=[],holes=[],holeGrid=new Grid(12)
 for(const r of roads){
   const random=generator(r.seed)
   if(r.cls>4||r.length<=30||random()>=.42)continue
-  const s=12+random()*(r.length-24),q=along(r,s,1,(random()-.5)*r.width*.5),h={x:q.x,z:q.z,r:.5+random()*.55,q:r.q}
+  const s=12+random()*(r.length-24),q=along(r,s,1,(random()-.5)*r.width*.5),h={x:q.x,z:q.z,r:.5+random()*.55,q:r.q,on:r}
   holes.push(h);holeGrid.add(h,h.x-1,h.z-1,h.x+1,h.z+1)
 }
 function light(r){
@@ -407,13 +444,15 @@ function release(q){
   for(const list of [buildings,trees,lamps,poles,heads]){const rest=list.filter(o=>o.q!==q);list.length=0;for(const o of rest)list.push(o)}
   q.buildings=[];q.state='away'
 }
-const queue=[]
+const queue=[];let running=null,around=null
 // Fetch what comes near, let go of what is far. Cheap: call it now and then.
-export function tend(p,failed=()=>{}){
+// Before the first picture, a short reach brings only the streets one stands in.
+export function tend(p,failed=()=>{},reach=NEAR){
+  around=p
   for(const q of quartiers){
     const d=distanceTo(q,p)
     if(q.state==='here'&&d>GONE)release(q)
-    else if(q.state==='away'&&d<NEAR&&!(performance.now()<q.retry)){
+    else if(q.state==='away'&&d<reach&&!(performance.now()<q.retry)){
       q.state='coming'
       Promise.resolve().then(q.decor).then(decor=>{queue.push({q,run:build(q,decor)})},e=>{q.state='away';q.retry=performance.now()+4000;failed(q,e)})
     }
@@ -422,10 +461,14 @@ export function tend(p,failed=()=>{}){
 // Spend up to so many milliseconds building what has been fetched.
 export function work(ms){
   const end=performance.now()+ms
-  while(queue.length&&performance.now()<end)if(queue[0].run.next().done)queue.shift().q.state='here'
+  while((running||queue.length)&&performance.now()<end){
+    // One at a time, the closest first.
+    if(!running){queue.sort((a,b)=>distanceTo(b.q,around)-distanceTo(a.q,around));running=queue.pop()}
+    if(running.run.next().done){running.q.state='here';running=null}
+  }
 }
 // Is everything that could be touched from here in place?
-export const ready=p=>quartiers.every(q=>q.state==='here'||distanceTo(q,p)>150)
+export const ready=p=>quartiers.every(q=>q.state==='here'||wide(q,p)>150||distanceTo(q,p)>150)
 // For tests and tools, which read from disk: the whole city at once.
 export function loadAll(){for(const q of quartiers)if(q.state==='away'){for(const _ of build(q,q.decor()));q.state='here'}}
 export const unload=release

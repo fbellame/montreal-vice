@@ -4,6 +4,7 @@ import {glow as halo} from '../art.js'
 import {clearance,delta,clamp,dist,bearing,quartierAt,onArrival,onDeparture} from './city.js'
 import {treasures} from './missions.js'
 import {ground,land} from './ground.js'
+import {show} from './tuiles.js'
 import {structures} from './passes.js'
 import {level,roofed} from './levels.js'
 import {buildChunk,porches,CHUNK,Boxes,cube,plain} from './buildings.js'
@@ -13,7 +14,7 @@ import {gasDetails} from './gas-view.js'
 import {stations} from './gas.js'
 import {entrances} from './metro.js'
 import {metroDetails,metroView} from './metro-view.js'
-import {furnish,inventory,signals,shopSigns,cornerSigns,landmarks,poolMaterial} from './props.js'
+import {furnish,thin,inventory,signals,shopSigns,cornerSigns,landmarks,poolMaterial} from './props.js'
 import {fleet,Swarm} from './fleet.js'
 import {sky} from './sky.js'
 import {env} from './materials.js'
@@ -21,7 +22,7 @@ import {furnishScene} from './api-view.js'
 import {gpsView} from './gps-view.js'
 import {castView} from './cast-view.js'
 
-const FAR=950,DETAIL=165,FURNITURE=430
+const FAR=950,DETAIL=165,FURNITURE=430,TREES=130
 // Distance to the first bus on the way to the camera: it is tall enough to swallow it.
 function behind(game,p,dx,dz,max){
   let best=max
@@ -43,7 +44,7 @@ export function view(game){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.25,5200)
   cam.rotation.order='YXZ'
-  const light=sky(scene),ties=land(scene);structures(scene);landmarks(scene);saintDenis(scene)
+  const light=sky(scene),ties=land(scene),steel=structures(scene),marks=landmarks(scene);saintDenis(scene)
   let planned=0,queue=[]
   let tunnel=null // built on the first trip down
   const corners=cornerSigns(scene),cars=fleet(scene)
@@ -62,7 +63,7 @@ export function view(game){
   }
   onArrival(function*(q){
     const fixed=new T.Group(),D={fixed,shells:new Map(),fine:new Map(),props:new Map()}
-    yield* ground(q,fixed)
+    D.tiles=yield* ground(q,fixed)
     D.by=inventory(q);yield
     D.chunks=split(q.buildings,CHUNK);D.spots=split(q.buildings,SMALL)
     D.cells=[...D.by.keys].map(k=>{const [i,j]=k.split(',').map(Number);return {k,x:i*CHUNK+half,z:j*CHUNK+half}});yield
@@ -80,9 +81,11 @@ export function view(game){
     for(const f of D.fine.values())if(f){scene.remove(f);f.dispose()}
   })
   function plan(p){
-    queue=[];ties(p)
+    queue=[];ties(p);steel(p)
     const far=(c,h)=>Math.max(0,Math.hypot(c.x-p.x,c.z-p.z)-h)
+    show(marks,p)
     for(const D of districts.values()){
+      show(D.tiles,p)
       for(const c of D.chunks){
         const d=far(c,half),s=D.shells.get(c.k)
         if(s)s.visible=d<FAR+60
@@ -90,8 +93,9 @@ export function view(game){
       }
       for(const c of D.cells){
         const d=far(c,half),f=D.props.get(c.k)
+        if(f)thin(f,d>TREES)
         if(f&&d>FURNITURE+90){drop(f);D.props.delete(c.k)}
-        else if(!f&&d<FURNITURE)queue.push([d+5,()=>{const g=furnish(D.by,c.k);D.props.set(c.k,g);scene.add(g)}])
+        else if(!f&&d<FURNITURE)queue.push([d+5,()=>{const g=furnish(D.by,c.k);thin(g,d>TREES);D.props.set(c.k,g);scene.add(g)}])
       }
       for(const c of D.spots){
         const d=far(c,SMALL/2),f=D.fine.get(c.k)
@@ -125,7 +129,7 @@ export function view(game){
   const headlight=new T.SpotLight(0xfff0d0,0,48,.55,.75,1.1);scene.add(headlight,headlight.target)
 
   let floor=0,tip=0,stoop=1.62,heading=game.player.a,lift=3,range=7,slow=0,frames=0,spin=0
-  plan(game.player);stream(2600)
+  plan(game.player);stream(500)
   // Behind the title: a slow crane shot of the car in its street, off to the right.
   function showcase(p){
     const s=performance.now()/1000,a=p.a-.3+Math.sin(s/11)*.2,tall=cam.aspect<.85,d=(tall?9.5:8)+Math.sin(s/7)*.6
@@ -216,9 +220,10 @@ export function view(game){
   function pace(dt){
     if(dt<.079){slow+=dt;if(++frames===90){if(slow/90>.027&&ratio>.8&&!document.hidden){ratio=Math.max(.8,ratio*.82);resize()}slow=frames=0}}
   }
+  draw.scene=scene
   draw.stats=()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,queue:queue.length,ratio,geometries:renderer.info.memory.geometries})
   draw.project=o=>{const v=new T.Vector3(o.x,o.y||5.4,o.z).project(cam);return {x:(v.x+1)*50,y:(1-v.y)*50,show:v.z<1&&Math.abs(v.x)<.95&&Math.abs(v.y)<.9}}
-  draw.warm=(ms=1500)=>{plan(game.player);stream(ms)}
+  draw.warm=(ms=500)=>{plan(game.player);stream(ms)}
   draw.stream=stream
   return draw
 }

@@ -7,25 +7,33 @@ import {roadLevel} from './levels.js'
 import './saint-denis.js' // stands its lamps before they are sorted below
 import {CHUNK,chunkKey,Boxes,cube,plain} from './buildings.js'
 import {surface,env} from './materials.js'
+import {scatter,tile} from './tuiles.js'
 
 const at=(g,x,y,z,sx=1,sy=sx,sz=sx,rx=0,ry=0,rz=0)=>{g=g.clone();g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz)));return g.index?g.toNonIndexed():g}
 const shade=(g,f)=>{const p=g.attributes.position,c=[];for(let i=0;i<p.count;i++){const v=f(p.getX(i),p.getY(i),p.getZ(i));c.push(v,v,v)}g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g}
-function clump(seed){
+function clump(seed,fine=1){
   const r=generator(seed),parts=[]
   for(const [x,y,z,s] of [[0,.66,0,.36],[.2,.52,.1,.29],[-.2,.56,.08,.29],[.03,.5,-.22,.29],[-.04,.82,.02,.22]]){
-    const g=new T.IcosahedronGeometry(1,1),p=g.attributes.position,memo=new Map()
+    const g=new T.IcosahedronGeometry(1,fine),p=g.attributes.position,memo=new Map()
     for(let i=0;i<p.count;i++){const k=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>v.toFixed(2)).join();if(!memo.has(k))memo.set(k,.8+r()*.38);const m=memo.get(k);p.setXYZ(i,p.getX(i)*m,p.getY(i)*m,p.getZ(i)*m)}
-    parts.push(at(g,x,y,z,s,s*.82,s))
+    const k=fine?s:s*1.1;parts.push(at(g,x,y,z,k,k*.82,k))
   }
   const g=mergeGeometries(parts);g.computeVertexNormals()
   return shade(g,(x,y)=>.62+.5*y)
 }
 export const crown=clump(5)
+// From afar: a quarter of the leaves, and limbs with three sides.
+const farCrown=clump(5,0)
 const fir=shade(mergeGeometries([[.36,.3,.46],[.58,.22,.36],[.8,.14,.26]].map(([y,r,h])=>at(new T.ConeGeometry(1,1,7,1,true),0,y,0,r,h,r))),(x,y)=>.6+.5*y)
 // One unit is the height of the tree, so limbs keep a natural reach.
-const limb=(x,y,z,l,rx,rz,w)=>at(new T.CylinderGeometry(.3,1,1,5),x,y,z,w,l,w,rx,0,rz)
-const bole=mergeGeometries([at(new T.CylinderGeometry(.6,1,1,7),0,.25,0,.021,.5,.021),
+const limb=(n,open)=>(x,y,z,l,rx,rz,w)=>at(new T.CylinderGeometry(.3,1,1,n,1,open),x,y,z,w,l,w,rx,0,rz)
+const timber=(n,limb,open)=>mergeGeometries([at(new T.CylinderGeometry(.6,1,1,n,1,open),0,.25,0,.021,.5,.021),
   limb(.1,.58,0,.32,0,-.75,.01),limb(-.11,.56,.02,.3,0,.8,.01),limb(0,.6,.11,.32,.7,0,.009),limb(.02,.62,-.11,.32,-.7,.1,.009),limb(0,.68,0,.4,0,0,.011),limb(.09,.76,.06,.22,.5,-.5,.006),limb(-.08,.78,-.05,.22,-.5,.5,.006)])
+const bole=timber(7,limb(5,false),false),farBole=timber(4,limb(3,true),true)
+export function thin(g,far){
+  for(const m of g.children)if(m.geometry===crown||m.geometry===farCrown)m.geometry=far?farCrown:crown
+    else if(m.geometry===bole||m.geometry===farBole)m.geometry=far?farBole:bole
+}
 export const leafMaterial=surface({
   options:{vertexColors:true,side:T.DoubleSide},
   vertex:`
@@ -215,16 +223,19 @@ export function landmarks(scene){
   const stops=[]
   for(const r of roads){
     if(r.cls>4)continue
-    for(let s=0,was=beyond(r.p[0].x,r.p[0].z)>LIMIT-6;s<r.length;s+=4){
-      const q=along(r,s),now=beyond(q.x,q.z)>LIMIT-6
+    for(let s=0,was=beyond(r.p[0].x,r.p[0].z)>LIMIT-6;s<r.length;){
+      const q=along(r,s),d=beyond(q.x,q.z),now=d>LIMIT-6
       if(now!==was){stops.push({...q,y:roadLevel(r,q.x,q.z),w:r.width});was=now}
+      // Every four metres near the limit; further away nothing can happen sooner.
+      s+=4*Math.max(1,Math.floor(Math.abs(d-LIMIT+6)/4))
     }
   }
   const text=plate('',256,64,(x,w,h)=>{x.fillStyle='#f07a1c';x.fillRect(0,0,w,h);x.strokeStyle='#17181b';x.lineWidth=5;x.strokeRect(5,5,w-10,h-10);x.fillStyle='#17181b';x.font='700 38px "Barlow Condensed"';x.textAlign='center';x.textBaseline='middle';x.fillText('RUE BARRÉE',w/2,h/2+2)})
-  const mat=new T.MeshLambertMaterial({map:text,side:T.DoubleSide}),geo=new T.PlaneGeometry(2.6,.65)
-  for(const s of stops){
+  const mat=new T.MeshLambertMaterial({map:text,side:T.DoubleSide}),geo=new T.PlaneGeometry(2.6,.65),signs=new T.InstancedMesh(geo,mat,stops.length),o3=new T.Object3D()
+  for(const [i,s] of stops.entries()){
     for(let o=-s.w/2+.6;o<s.w/2;o+=1.2)b.add(s.x+Math.cos(s.a)*o,s.y+.85,s.z+Math.sin(s.a)*o,1.2,.24,.1,Math.round(o/1.2)%2?0xf07a1c:0xf4f1ea,-s.a)
-    const m=new T.Mesh(geo,mat);m.position.set(s.x,s.y+1.6,s.z);m.rotation.y=-s.a;scene.add(m)
+    o3.position.set(s.x,s.y+1.6,s.z);o3.rotation.y=-s.a;o3.updateMatrix();signs.setMatrixAt(i,o3.matrix)
   }
-  const mesh=b.mesh(plain);mesh.frustumCulled=false;scene.add(mesh)
+  signs.frustumCulled=false;scene.add(signs)
+  return scatter(b,400,o=>{const m=o.mesh(plain);scene.add(m);return tile(m,900)})
 }

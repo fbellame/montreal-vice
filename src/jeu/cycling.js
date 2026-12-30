@@ -30,15 +30,19 @@ const passFor=(a,b)=>{
   return null
 }
 export const separators=[]
-const separate=(q,x,z,a,P,curb,post)=>{
+const divide=(q,x,z,a,P,curb,post)=>{
   // Kerbs lie along the slope of the street they protect.
   const y=(u,v)=>P?P.height(P.local(u,v).t):0,s=Math.sin(a),c=Math.cos(a)
   separators.push({q,x,z,y:y(x,z),a,tilt:Math.atan2(y(x+s,z-c)-y(x-s,z+c),2),curb,post})
 }
-// For one district, or for the whole city.
-export function markings(put,only=null){
+// For one district, for the whole city, or only 'passes': what is not at ground
+// level. That last one leaves the separators as they are.
+// `about` is told each street or path before its marks come.
+export function markings(put,only=null,about=()=>{}){
+  const deep=only==='passes';if(deep)only=null
   let q0=only
-  const rest=only?separators.filter(s=>s.q!==only):[];separators.length=0;for(const s of rest)separators.push(s)
+  const separate=(...o)=>{if(!deep)divide(...o)}
+  if(!deep){const rest=only?separators.filter(s=>s.q!==only):[];separators.length=0;for(const s of rest)separators.push(s)}
   // Offset lines share their corner points, so ribbons bend without gaps.
   const normals=p=>p.map((q,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],l=dist(a,b)||1;return {x:-(b.z-a.z)/l,z:(b.x-a.x)/l}})
   const shift=(q,n,o)=>[q.x+n.x*o,q.z+n.z*o]
@@ -65,6 +69,8 @@ export function markings(put,only=null){
     const wide=q.width/2,L={p:resample(q.p,1.5)}
     L.n=normals(L.p)
     const low=L.p.some(o=>elevated(o.x,o.z)),memo=[];L.at=i=>low?memo[i]??=passFor(L.p[i-1],L.p[i]):null
+    if(deep&&!low)continue
+    about(q)
     if(q.tunnel&&!(low&&L.p.some((_,i)=>i&&L.at(i))))continue
     if(q.crossing){
       if(q.marked||q.rev)band(L,-wide,wide,PAINT,CROSS)
@@ -93,8 +99,8 @@ export function markings(put,only=null){
     }
   }
   for(const r of roads){
-    if(r.cls===5||only&&r.q!==only||!(r.left||r.right||r.shared))continue
-    q0=r.q
+    if(r.cls===5||only&&r.q!==only||!(r.left||r.right||r.shared)||deep&&!passOf(r))continue
+    q0=r.q;about(r)
     const cut=a=>a?a+4:0,s=cut(trim(r,r.a)),e=r.length-cut(trim(r,r.b)),P=passOf(r)||null
     const at=(x,z)=>P&&roadLevel(r,x,z)?P:null
     const line=(from,to)=>{const n=Math.max(1,Math.round((to-from)/1.5)),p=[];for(let i=0;i<=n;i++)p.push(along(r,from+(to-from)*i/n));const L={p,n:p.map(q=>({x:Math.cos(q.a),z:Math.sin(q.a)}))};L.at=i=>at(p[i].x,p[i].z);return L}

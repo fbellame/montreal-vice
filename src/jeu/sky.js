@@ -3,6 +3,7 @@ import {env,noise,surface} from './materials.js'
 import {cross,beyond,dist,generator,extent,paths} from './city.js'
 import {relief,mesh,woods,towers} from './relief.js'
 import {Boxes,cube} from './buildings.js'
+import {scatter,show,tile} from './tuiles.js'
 
 // Keyframes by hour: zenith, horizon, fog, sun colour, sun power, ambient, night.
 const keys=[
@@ -59,7 +60,7 @@ export function sky(scene){
     dome.position.copy(cam.position)
     const x=Math.round(focus.x/3)*3,z=Math.round(focus.z/3)*3
     sun.position.set(x,0,z).addScaledVector(u.sunDir.value,150);sun.target.position.set(x,0,z)
-    glow(env.night.value,scene.fog.color)
+    glow(env.night.value,scene.fog.color,focus)
   }
 }
 // The mountain with its cross, downtown's towers from afar, the stadium's mast
@@ -85,8 +86,10 @@ function backdrop(scene){
   way.receiveShadow=true;scene.add(way)
   const random=generator(3),forest=new Boxes()
   for(const o of woods)forest.add(o.x,o.y+o.h*.5,o.z,o.h*.55,o.h*.5,o.h*.55,o.kind?0x2f5a48:[0x4c7a3c,0x3f6d38,0x5d8a43,0x6b8f45][Math.floor(random()*4)],random()*6)
-  const canopy=forest.mesh(surface({vertex:beyondSight(430)}),new T.IcosahedronGeometry(1,0),false);canopy.receiveShadow=false;canopy.frustumCulled=false;scene.add(canopy)
-  const summer=canopy.material.color.clone(),autumn=new T.Color(1.9,1.0,.55),bare=new T.Color(1.35,1.3,1.6)
+  const foliage=surface({vertex:beyondSight(430)}),ball=new T.IcosahedronGeometry(1,0)
+  // Past 2300 m the fog has swallowed it.
+  const canopy=scatter(forest,500,o=>{const m=o.mesh(foliage,ball,false);m.receiveShadow=false;scene.add(m);return tile(m,2300)})
+  const summer=foliage.color.clone(),autumn=new T.Color(1.9,1.0,.55),bare=new T.Color(1.35,1.3,1.6)
   const peak=relief(cross.x,cross.z),crossMat=new T.MeshBasicMaterial({color:0xffffff,fog:false}),sign=new T.Group()
   for(const [y,w,h] of [[17,3.4,34],[24,20,3.4]]){const m=new T.Mesh(cube,crossMat);m.scale.set(3,h,w);m.position.y=y;sign.add(m)}
   sign.position.set(cross.x,peak,cross.z);scene.add(sign)
@@ -103,14 +106,15 @@ function backdrop(scene){
   const windows=lights.mesh(lit,cube,false);windows.castShadow=false;windows.frustumCulled=false;scene.add(windows)
   const roofs=new Boxes()
   for(let i=0;i<9000;i++){
-    const x=extent[0]-500+random()*(extent[2]-extent[0]+1000),z=extent[1]-700+random()*(extent[3]-extent[1]+1400),d=beyond(x,z);if(d<215||d>720||relief(x,z))continue
+    const x=extent[0]-500+random()*(extent[2]-extent[0]+1000),z=extent[1]-700+random()*(extent[3]-extent[1]+1400),d=beyond(x,z,null,720);if(d<215||d>720||relief(x,z))continue
     const h=6+random()*7;roofs.add(x,h/2,z,10+random()*9,h,13+random()*12,[0x8a5140,0x7a4638,0x9a8a78,0x86827b][Math.floor(random()*4)])
   }
   const far=roofs.mesh(new T.MeshLambertMaterial(),cube,false);far.castShadow=false;scene.add(far)
   const base=new T.Color(1,1,1)
-  return {glow(n,fog){
+  return {glow(n,fog,p){
+    show(canopy,p)
     crossMat.color.setRGB(.72+.28*n,.72+.26*n,.7+.24*n)
     city.color.copy(base).lerp(fog,.62);lit.opacity=n;windows.visible=n>.05
-    canopy.material.color.copy(summer).lerp(autumn,env.fall.value).lerp(bare,env.snow.value)
+    foliage.color.copy(summer).lerp(autumn,env.fall.value).lerp(bare,env.snow.value)
   }}
 }

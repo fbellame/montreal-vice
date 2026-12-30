@@ -1,10 +1,10 @@
-import '@fontsource/barlow/500.css'
-import '@fontsource/barlow/700.css'
-import '@fontsource/barlow-condensed/500.css'
-import '@fontsource/barlow-condensed/600.css'
-import '@fontsource/barlow-condensed/700.css'
-import '@fontsource/racing-sans-one'
-import '@fontsource/yellowtail'
+import '@fontsource/barlow/latin-500.css'
+import '@fontsource/barlow/latin-700.css'
+import '@fontsource/barlow-condensed/latin-500.css'
+import '@fontsource/barlow-condensed/latin-600.css'
+import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/racing-sans-one/latin-400.css'
+import '@fontsource/yellowtail/latin-400.css'
 import './style.css'
 import {Game,missions,paints,treasures,short,dist} from './game.js'
 import {nearestRoad,nodes,quartiers,tend,work,ready} from './city.js'
@@ -34,7 +34,7 @@ try{
 }catch{}
 const num=(v,max=1e9)=>Number.isFinite(v)&&v>=0&&v<=max
 const asleep=q=>{until=performance.now()+4000;el('toast').textContent='Chargement impossible : '+q.nom+'. Nouvel essai…';el('toast').className='warn';el('toast').hidden=false}
-async function settle(p){while(!ready(p)){tend(p,asleep);work(40);await new Promise(r=>setTimeout(r))}}
+async function settle(p){while(!ready(p)){tend(p,asleep,150);work(40);await new Promise(r=>setTimeout(r))}}
 await settle(num(saved?.home?.x+1e5)&&num(saved?.home?.z+1e5)?saved.home:start)
 const game=new Game((text,kind)=>{
   if(open==='title')return

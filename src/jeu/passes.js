@@ -6,6 +6,7 @@ import {passes,THICK} from './levels.js'
 import {pavement,BALLAST,WALL,STEEL,WEST,NORTH,EAST,SOUTH} from './ground.js'
 import {markings} from './cycling.js'
 import {Boxes,plain} from './buildings.js'
+import {scatter,show,tile} from './tuiles.js'
 
 const CONCRETE=2,ASPHALT=3,PAINT=4,SKY=[0,1,0]
 export function structures(scene){
@@ -114,7 +115,7 @@ export function structures(scene){
   markings((type,hex,p,P,top)=>{
     if(!P)return
     pen(type,hex);quad(p.map(([x,z])=>[x,P.height(P.local(x,z).t)+.03+top*.012,z]),SKY)
-  })
+  },'passes')
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('normal',new T.BufferAttribute(new Int8Array(nor),3,true))
@@ -131,17 +132,33 @@ export function structures(scene){
   sheet.setAttribute('position',new T.Float32BufferAttribute(flat.flatMap(q=>[q.x,-.09,q.y]),3));sheet.setIndex(order)
   const veil=new T.Mesh(sheet,new T.MeshBasicMaterial({colorWrite:false}));veil.renderOrder=-4;veil.frustumCulled=false;scene.add(veil)
 
-  // Steel: two heads per track, following every change of level.
-  const steel=new Boxes(),ties=new Boxes(),lines=passes.filter(P=>P.rail)
+  const fixed=scatter(metal,400,o=>{const m=o.mesh(plain);scene.add(m);return tile(m,900)})
+
+  // Steel: two heads per track, following every change of level. By tiles, laid
+  // when one gets close.
+  const TILE=500,SIGHT=1100,tiles=new Map(),lines=passes.filter(P=>P.rail)
   const lift=q=>{for(const P of lines){const v=P.local(q.x,q.z);if(Math.abs(v.s)<60){const h=P.height(v.t);if(h)return h}}return 0}
   for(const p of rails)for(let i=1;i<p.length;i++){
-    const a=p[i-1],b=p[i],l=dist(a,b),deep=lines.some(P=>{const u=P.local(a.x,a.z),v=P.local(b.x,b.z);return Math.min(Math.abs(u.s),Math.abs(v.s))<60&&Math.max(u.t,v.t)>P.t0&&Math.min(u.t,v.t)<P.t1}),m=deep?Math.ceil(l/3):1,yaw=Math.atan2(-(b.z-a.z),b.x-a.x)
-    const pt=f=>{const q={x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f};q.y=deep?lift(q):0;return q},nx=-(b.z-a.z)/l,nz=(b.x-a.x)/l
-    for(let j=0;j<m;j++){
-      const u=pt(j/m),v=pt((j+1)/m),pitch=Math.atan2(v.y-u.y,l/m)
-      for(const s of [-.72,.72])steel.add((u.x+v.x)/2+nx*s,(u.y+v.y)/2+.09,(u.z+v.z)/2+nz*s,l/m+.04,.16,.08,0x9b8f86,yaw,0,pitch)
-      if(u.y||v.y)for(let e=0;e<4;e++){const f=(e+.5)/4;ties.add(u.x+(v.x-u.x)*f,u.y+(v.y-u.y)*f+.02,u.z+(v.z-u.z)*f,.24,.06,2.5,0x54443a,yaw,0,pitch)}
-    }
+    const a=p[i-1],b=p[i],k=Math.floor((a.x+b.x)/2/TILE)+','+Math.floor((a.z+b.z)/2/TILE)
+    if(!tiles.has(k))tiles.set(k,{list:[],box:[1e9,1e9,-1e9,-1e9],mesh:null})
+    const t=tiles.get(k),o=t.box;t.list.push([a,b]);t.box=[Math.min(o[0],a.x,b.x),Math.min(o[1],a.z,b.z),Math.max(o[2],a.x,b.x),Math.max(o[3],a.z,b.z)]
   }
-  for(const b of [steel,ties,metal]){const m=b.mesh(plain);m.frustumCulled=false;m.castShadow=b===metal;scene.add(m)}
+  const lay=list=>{
+    const steel=new Boxes()
+    for(const [a,b] of list){
+      const l=dist(a,b),deep=lines.some(P=>{const u=P.local(a.x,a.z),v=P.local(b.x,b.z);return Math.min(Math.abs(u.s),Math.abs(v.s))<60&&Math.max(u.t,v.t)>P.t0&&Math.min(u.t,v.t)<P.t1}),m=deep?Math.ceil(l/3):1,yaw=Math.atan2(-(b.z-a.z),b.x-a.x)
+      const pt=f=>{const q={x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f};q.y=deep?lift(q):0;return q},nx=-(b.z-a.z)/l,nz=(b.x-a.x)/l
+      for(let j=0;j<m;j++){
+        const u=pt(j/m),v=pt((j+1)/m),pitch=Math.atan2(v.y-u.y,l/m)
+        for(const s of [-.72,.72])steel.add((u.x+v.x)/2+nx*s,(u.y+v.y)/2+.09,(u.z+v.z)/2+nz*s,l/m+.04,.16,.08,0x9b8f86,yaw,0,pitch)
+        if(u.y||v.y)for(let e=0;e<4;e++){const f=(e+.5)/4;steel.add(u.x+(v.x-u.x)*f,u.y+(v.y-u.y)*f+.02,u.z+(v.z-u.z)*f,.24,.06,2.5,0x54443a,yaw,0,pitch)}
+      }
+    }
+    return steel.mesh(plain,undefined,false)
+  }
+  return p=>{show(fixed,p);for(const t of tiles.values()){
+    const [x0,z0,x1,z1]=t.box,d=Math.hypot(Math.max(x0-p.x,0,p.x-x1),Math.max(z0-p.z,0,p.z-z1))
+    if(d<SIGHT&&!t.mesh)scene.add(t.mesh=lay(t.list))
+    else if(d>SIGHT+200&&t.mesh){scene.remove(t.mesh);t.mesh.dispose();t.mesh=null}
+  }}
 }
