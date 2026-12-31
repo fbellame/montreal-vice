@@ -9,11 +9,11 @@
 <link rel="icon" href="data:,">
 </head>
 <body>
-<div id="loading"><b>Montréal</b><i>Vice</i><span>On sort les cônes…</span></div>
+<div id="loading"><img src="/src/jeu/couverture.webp" width="1024" height="576" alt="Montréal Vice" fetchpriority="high"><span>On sort les cônes…</span></div>
 <script>
 // Say what went wrong instead of leaving the loading screen up forever.
 {const say=t=>{const o=document.getElementById('loading');if(!o.hidden)o.lastElementChild.textContent=t}
-addEventListener('error',e=>say('Le jeu n’a pas pu démarrer : '+(e.message||'fichier introuvable')),true)
+addEventListener('error',e=>e.target.tagName!=='IMG'&&say('Le jeu n’a pas pu démarrer : '+(e.message||'fichier introuvable')),true)
 addEventListener('unhandledrejection',e=>say('Le jeu n’a pas pu démarrer : '+(e.reason?.message||e.reason)))
 setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération graphique du navigateur est activée.'),15000)}
 </script>

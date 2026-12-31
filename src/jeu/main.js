@@ -19,8 +19,8 @@ import {touch} from './touch-view.js'
 import {el,say,tactile,update,radar,atlas,promptAt,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
 import {view} from './view.js'
 
-// Fonts are a nicety: never hold the game up for them.
-await Promise.race([Promise.all(['500 12px "Barlow Condensed"','600 34px "Barlow Condensed"','700 12px "Barlow Condensed"','700 30px Barlow','34px "Racing Sans One"','32px Yellowtail'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,3000))])
+// Fonts and the cover are a nicety: never hold the game up for them.
+await Promise.race([Promise.all(['500 12px "Barlow Condensed"','600 34px "Barlow Condensed"','700 12px "Barlow Condensed"','700 30px Barlow','34px "Racing Sans One"','32px Yellowtail'].map(f=>document.fonts.load(f)).concat(el('loading').firstElementChild.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,3000))])
 await new Promise(r=>setTimeout(r,30))
 let until=0,open='title',tab='map',photo=false,look=0,drag=null,last=performance.now()
 // The district one starts in has to stand before the game does.

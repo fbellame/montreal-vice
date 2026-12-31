@@ -40,6 +40,7 @@ const offline=prive=>({
     // Maps travel inside the page, compressed: a file opened from disk cannot fetch others.
     const maps=readdirSync('quartiers').filter(id=>existsSync(join('quartiers',id,'decor.json'))).map(id=>'<script type="text/plain" id="decor-'+id+'">'+gzipSync(readFileSync(join('quartiers',id,'decor.json')),{level:9}).toString('base64')+'</script>').join('\n')
     const html=read('index.html')
+      .replace(/(<img src=")([^"]+\.webp)"/,(_,tag,file)=>tag+'data:image/webp;base64,'+readFileSync(join(dir,file)).toString('base64')+'"')
       .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/,(_,file)=>'<style>'+read(file)+'</style>')
       .replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/,(_,file)=>maps+'<script type="module">'+read(file).replace(/<\/script/gi,'<\\/script')+'</script>')
     // The private version is that one file and nothing else.
