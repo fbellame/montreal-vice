@@ -118,8 +118,8 @@ def chest_field(step=.0085, grow=0):
     c.add(c.cone((-.128, -.008, .478), (.128, -.008, .478), .066, .066, .98), .06); c.add(c.cone((0, -.014, .47), (0, -.018, .575), .1, .06), .06)
     for s in (-1, 1): c.add(c.ball((s * .075, .075, .4), (.075, .045, .062)), .05); c.add(c.ball((s * .172, -.006, .485), (.056, .058, .056)), .04)
     c.d = c.d - grow; return c
-def shirt(tris):
-    c = folds(chest_field()); c.keep(c.slab((0, 0, .26), (.4, .3, .315), .004), .006); c.carve(c.cone((0, .0, .575), (0, .04, .67), .054, .08), .008)
+def shirt(tris, grow=0):
+    c = folds(chest_field(grow=grow)); c.keep(c.slab((0, 0, .26), (.4, .3, .315), .004), .006); c.carve(c.cone((0, .0, .575), (0, .04, .67), .054, .08), .008)
     ring = [(math.cos(a) * .058, -.014 + math.sin(a) * .063, .57 - .014 * math.sin(a)) for a in np.linspace(0, math.tau, 21)]
     return [c.solid(WHITE('haut'), tris), tint(tube(ring, .0085, WHITE('haut'), 6, False), lambda *p: (.8,) * 3)]
 def hips(tris):
@@ -138,8 +138,8 @@ def hand(tris):  # palm towards the thigh, thumb forward
         a = (0, y, -.312); b = (-.004, y * 1.05, -.312 - l * .55); e = (-.016, y * 1.02, -.312 - l); c.add(c.cone(a, b, .0092, .0084), .005); c.add(c.cone(b, e, .0084, .0068), .003)
     c.add(c.cone((-.004, .03, -.262), (-.012, .056, -.3), .0125, .0098), .012); c.add(c.cone((-.012, .056, -.3), (-.017, .058, -.325), .0096, .0076), .004)
     return c.solid(WHITE('peau'), tris)
-def thigh(tris):
-    c = Clay((-.13, -.13, -.44), (.13, .13, .12), .0075); c.add(c.cone((0, 0, .02), (0, .006, -.36), .086, .061), .02); c.add(c.ball((0, .008, -.36), .062), .02)
+def thigh(tris, top=.02):
+    c = Clay((-.13, -.13, -.44), (.13, .13, .12), .0075); c.add(c.cone((0, 0, top), (0, .006, -.36), .086, .061), .02); c.add(c.ball((0, .008, -.36), .062), .02)
     c.d = c.d + .002 * np.sin(c.Z * 70 + c.Y * 40) * np.exp(-((c.Z + .33) / .06) ** 2); return c.solid(WHITE('bas'), tris)
 def shin(tris):
     c = Clay((-.1, -.12, -.39), (.1, .12, .08), .007); c.add(c.ball((0, .004, 0), .06), .01); c.add(c.cone((0, -.004, -.02), (0, -.004, -.3), .058, .05), .03); c.add(c.ball((0, -.018, -.1), (.05, .052, .08)), .03)
@@ -175,11 +175,12 @@ def pieces():
         'torse': lambda: shirt(1500), 'bassin': lambda: hips(500), 'bras': lambda: sleeve(420), 'avant-bras': lambda: forearm(300), 'main': lambda: hand(620), 'cuisse': lambda: thigh(420), 'jambe': lambda: shin(420), 'pied': lambda: shoe(520), 'tablier': apron, 'dossard': vest, 'foulard': scarf}
     return {k: join(o) if isinstance(o := f(), list) else o for k, f in P.items()}
 # Passers-by: the same people with far fewer triangles, whole colours per piece.
+# Shirts are roomier, for so few triangles cut corners; the shin carries its shoe.
 def crowd():
     def dots(o):  # eyes, painted on
         return [o] + [box(s * .034, .0985, .214, .017, .006, .009, mat('body', 0x1c1614), .003, 1) for s in (-1, 1)]
     return {'foule-tete': dots(head(340)), 'foule-court': court(130), 'foule-long': long(200), 'foule-chignon': chignon(150), 'foule-frise': frise(150), 'foule-court-bas': under(court)(130), 'foule-long-bas': under(long)(200), 'foule-casquette': cap(), 'foule-tuque': tuque(),
-        'foule-torse': shirt(230)[:1], 'foule-bassin': hips(90), 'foule-bras': sleeve(64), 'foule-avant': [forearm(44, 'peau'), hand(90)], 'foule-cuisse': thigh(64), 'foule-jambe': [shin(60), tint(join(shoe(90)), lambda *p: (.16, .15, .15))]}
+        'foule-torse': shirt(260, .011)[:1], 'foule-bassin': hips(90), 'foule-bras': sleeve(64), 'foule-avant': [forearm(44, 'peau'), hand(90)], 'foule-cuisse': thigh(64, -.03), 'foule-jambe': [shin(60), move(tint(join(shoe(90)), lambda *p: (.16, .15, .15)), (0, 0, -.34))]}
 
 def assemble(P, x, avec=(), hair='court'):
     out = []
