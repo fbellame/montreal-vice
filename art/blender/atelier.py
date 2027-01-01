@@ -273,9 +273,10 @@ def studio(objects, file, eye=(4.5, 6, 2.6), look=(0, 0, .6), size=(900, 560), l
     o = w.node_tree.nodes.new('ShaderNodeOutputWorld'); b = w.node_tree.nodes.new('ShaderNodeBackground'); k = w.node_tree.nodes.new('ShaderNodeTexSky')
     try: k.sky_type = 'MULTIPLE_SCATTERING'
     except Exception: pass
-    k.sun_elevation = .7; k.sun_rotation = 2.2; b.inputs[1].default_value = .12
+    k.sun_elevation = .7; k.sun_rotation = 2.2; b.inputs[1].default_value = .12 if max(map(abs, eye)) < 30 else .035
     w.node_tree.links.new(k.outputs[0], b.inputs[0]); w.node_tree.links.new(b.outputs[0], o.inputs[0])
-    g = mesh([(-40, -40, 0), (40, -40, 0), (40, 40, 0), (-40, 40, 0)], [(0, 1, 2, 3)], mat('plain', 0x77787c))
+    w = 40 if max(map(abs, eye)) < 30 else 3000
+    g = mesh([(-w, -w, 0), (w, -w, 0), (w, w, 0), (-w, w, 0)], [(0, 1, 2, 3)], mat('plain', 0x77787c))
     c = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); bpy.context.collection.objects.link(c); c.data.lens = lens
     c.location = eye; c.rotation_euler = (Vector(look) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler(); s.camera = c
     s.cycles.samples = 64; s.cycles.use_denoising = False; s.cycles.max_bounces = 4; s.render.resolution_x, s.render.resolution_y = size; s.render.filepath = os.path.join(CACHE, file)

@@ -22,6 +22,7 @@ import {env} from './materials.js'
 import {furnishScene} from './api-view.js'
 import {gpsView} from './gps-view.js'
 import {castView} from './cast-view.js'
+import {monumentsView} from './monuments-view.js'
 
 const FAR=950,DETAIL=165,FURNITURE=430,TREES=45
 // Distance to the first bus on the way to the camera: it is tall enough to swallow it.
@@ -45,7 +46,7 @@ export function view(game){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.25,5200)
   cam.rotation.order='YXZ'
-  const light=sky(scene),ties=land(scene),steel=structures(scene),marks=landmarks(scene);saintDenis(scene)
+  const light=sky(scene),ties=land(scene),steel=structures(scene),marks=landmarks(scene),sights=monumentsView(scene);saintDenis(scene)
   let planned=0,queue=[]
   let tunnel=null // built on the first trip down
   const corners=cornerSigns(scene),cars=fleet(scene)
@@ -88,7 +89,7 @@ export function view(game){
     for(const f of D.fine.values())if(f){scene.remove(f);f.dispose()}
   })
   function plan(p){
-    queue=[];ties(p);steel(p)
+    queue=[];ties(p);steel(p);sights.plan(p)
     const far=(c,h)=>Math.max(0,Math.hypot(c.x-p.x,c.z-p.z)-h)
     show(marks,p)
     for(const D of districts.values()){
@@ -155,6 +156,7 @@ export function view(game){
     if(game.metro){
       tunnel??=metroView();heading=tunnel.draw(game,dt,cam,look);stoop=1.62;renderer.render(tunnel.scene,cam);pace(dt);return heading
     }
+    if(game.place?.vast){heading=sights.inside(game,dt,cam,look);stoop=1.62;renderer.render(sights.room,cam);pace(dt);return heading}
     // Chase camera, pulled in by walls and raised when space is tight.
     const speed=Math.abs(p.speed),long=(foot?4.6:bike?4.9:car.style===4?13:7+Math.min(1.6,speed*.03))*(cam.aspect<.85?1.25:1)
     const sn=Math.sin(heading),cs=Math.cos(heading),free=Math.min(clearance(p.x,p.z,-sn,cs,long+.5,p.base),behind(game,p,-sn,cs,long+.5))-.5
@@ -192,7 +194,7 @@ export function view(game){
       me.pose(bike?{x:car.x-Math.sin(car.a)*.18,z:car.z+Math.cos(car.a)*.18,a:car.a,speed:car.speed*.55}:w,pose,dt,foot&&game.fall>0?.16:.03)
       me.position.y+=p.base;me.rotation.order='YXZ';me.rotation.x+=((foot&&game.fall>0?1.45:0)-me.rotation.x)*Math.min(1,dt*12)
     }
-    arrows(game,t);cast.people(game,t,dt)
+    arrows(game,t);cast.people(game,t,dt);sights.live(t,dt)
     const goal=game.target
     target.visible=!!goal&&!goal.hits&&(game.jobs.active||game.jobs.taxi||!!game.destination)&&dist(goal,p)<500
     pointer.visible=!!goal&&dist(goal,p)<420&&(game.jobs.active||game.jobs.taxi||!!game.destination)

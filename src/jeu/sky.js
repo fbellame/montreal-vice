@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {env,noise,surface} from './materials.js'
 import {cross,beyond,dist,generator,extent,paths} from './city.js'
+import {hill,STAIRS} from './monuments-liste.js'
 import {relief,mesh,woods,towers} from './relief.js'
 import {Boxes,cube} from './buildings.js'
 import {scatter,show,tile} from './tuiles.js'
@@ -63,8 +64,9 @@ export function sky(scene){
     glow(env.night.value,scene.fog.color,focus)
   }
 }
-// The mountain with its cross, downtown's towers from afar, the stadium's mast
-// in the east, and filler rooftops past the surveyed area.
+// The mountain with its cross, downtown's towers from afar, and
+// filler rooftops past the surveyed area.
+const onStairs=p=>hill(p.x,p.z)>0&&Math.abs(p.x-STAIRS.x)<STAIRS.w+1
 function backdrop(scene){
   // Up close, view.js draws the real trees and buildings; these take over beyond.
   const beyondSight=(d,also='')=>'#ifdef USE_INSTANCING\n if(distance((instanceMatrix*vec4(0.,0.,0.,1.)).xz,cameraPosition.xz)<'+d+'.)transformed*=0.;\n#endif\n'+also
@@ -76,7 +78,7 @@ function backdrop(scene){
   // Its paths, laid on the slope.
   const p=[],n=[],k=[],lie=(x,z)=>{p.push(x,relief(x,z)+.09,z);n.push(0,1,0);return p.length/3-1}
   for(const line of paths)for(let i=1;i<line.length;i++){
-    const a=line[i-1],b=line[i],l=dist(a,b);if(l<.05||!relief(a.x,a.z)&&!relief(b.x,b.z))continue
+    const a=line[i-1],b=line[i],l=dist(a,b);if(l<.05||onStairs(a)||onStairs(b)||!relief(a.x,a.z)&&!relief(b.x,b.z))continue
     const m=Math.ceil(l/2.5),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;let was=null
     // Corners overlap a little rather than gape.
     for(let s=0;s<=m;s++){const t=(l+.8)*s/m-.4,x=a.x+dx*t,z=a.z+dz*t,row=[-1.3,0,1.3].map(o=>lie(x-dz*o,z+dx*o));if(was)for(const e of [0,1])k.push(was[e],was[e+1],row[e+1],was[e],row[e+1],row[e]);was=row}
@@ -91,7 +93,8 @@ function backdrop(scene){
   const canopy=scatter(forest,500,o=>{const m=o.mesh(foliage,ball,false);m.receiveShadow=false;scene.add(m);return tile(m,2300)})
   const summer=foliage.color.clone(),autumn=new T.Color(1.9,1.0,.55),bare=new T.Color(1.35,1.3,1.6)
   const peak=relief(cross.x,cross.z),crossMat=new T.MeshBasicMaterial({color:0xffffff,fog:false}),sign=new T.Group()
-  for(const [y,w,h] of [[17,3.4,34],[24,20,3.4]]){const m=new T.Mesh(cube,crossMat);m.scale.set(3,h,w);m.position.y=y;sign.add(m)}
+  // Turned towards the east, like the real one; monuments-view.js draws it up close.
+  for(const [y,w,h] of [[16,2.6,31],[22.5,11,2.6]]){const m=new T.Mesh(cube,crossMat);m.scale.set(2.4,h,w);m.position.y=y;sign.add(m)}
   sign.position.set(cross.x,peak,cross.z);scene.add(sign)
   // Downtown, tinted towards the haze by hand because fog would erase it.
   const city=surface({options:{fog:false},vertex:beyondSight(880)}),B1=new Boxes(),lights=new Boxes()
@@ -100,7 +103,6 @@ function backdrop(scene){
     for(let i=0;i<o.h/16;i++){const s=random()<.5?1:-1,u=(random()-.5)*o.w*.8,w=s*(o.d/2+.6),c=Math.cos(o.a),e=Math.sin(o.a);lights.add(o.x+u*c+w*e,8+random()*(o.h-12),o.z-u*e+w*c,3.2,2.2,.5,0xffd9a0,o.a)}
   }
   const skyline=B1.mesh(city,cube,false);skyline.receiveShadow=false;skyline.frustumCulled=false;scene.add(skyline)
-  const mast=new T.Mesh(new T.CylinderGeometry(5,17,185,6),new T.MeshLambertMaterial({color:0xcfcac0,fog:false}));mast.position.set(4440,80,150);mast.rotation.z=.62;scene.add(mast)
   const lit=new T.MeshBasicMaterial({fog:false,transparent:true})
   lit.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+beyondSight(900))}
   const windows=lights.mesh(lit,cube,false);windows.castShadow=false;windows.frustumCulled=false;scene.add(windows)
@@ -112,7 +114,7 @@ function backdrop(scene){
   const far=roofs.mesh(new T.MeshLambertMaterial(),cube,false);far.castShadow=false;scene.add(far)
   const base=new T.Color(1,1,1)
   return {glow(n,fog,p){
-    show(canopy,p)
+    show(canopy,p);sign.visible=dist(p,cross)>500
     crossMat.color.setRGB(.72+.28*n,.72+.26*n,.7+.24*n)
     city.color.copy(base).lerp(fog,.62);lit.opacity=n;windows.visible=n>.05
     foliage.color.copy(summer).lerp(autumn,env.fall.value).lerp(bare,env.snow.value)

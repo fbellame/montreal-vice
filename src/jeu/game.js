@@ -10,6 +10,7 @@ import {wet} from './eau.js'
 import './garde-corps.js'
 import {Jobs,missions,start,treasures,short} from './missions.js'
 import {attach,spaces,noParking} from './api.js'
+import {halls} from './monuments.js'
 import {guard} from './packs.js'
 
 export {missions,treasures,short,dist,delta}
@@ -47,7 +48,7 @@ export class Game{
     this.stance='stand';this.height=0;this.lift=0;this.landing=0;this.fall=0
     this.jobs=new Jobs(this)
     this.memory={} // what packs keep, by pack
-    attach(this)
+    attach(this);this.places.push(...halls)
     this.destination=null;this.path=null;this.street='';this.chat=null
     this.sites=worksites()
     for(const s of this.sites)this.cones.push(...s.cones)
@@ -130,9 +131,9 @@ export class Game{
     if(this.metro?.cab)return {label:'Laisser les commandes',type:'cab',quiet:true}
     if(this.metro?.ride)return {label:'Conduire le métro',type:'cab'}
     if(this.metro){const w=this.metro.way;return w?{label:w.leave,type:'metro',way:w}:null}
-    if(!this.car&&!apart(p,{base:0})){
+    if(!this.car){
       const side=this.place?'in':'out',reach=this.place?.9:1.5
-      for(const o of this.place?[this.place]:this.places)if(!o.pack.failed)for(const d of o.doors)if(dist(d[side],p)<reach)return {label:this.place?d.leave:d.enter,type:'door',door:d,of:o}
+      for(const o of this.place?[this.place]:this.places)if(!o.pack.failed)for(const d of o.doors)if(!apart(p,{base:d[side].base||0})&&dist(d[side],p)<(d.wide||reach))return {label:this.place?d.leave:d.enter,type:'door',door:d,of:o}
       if(this.place)return null
     }
     for(const o of this.actions)if(!o.pack.failed&&!this.sheltered&&dist(o.at,p)<o.radius&&(!o.test||guard(o.pack,o.test)))return {label:o.label,type:'pack',of:o}
@@ -186,7 +187,8 @@ export class Game{
   pass(door,of=this.place){
     if(!this.place&&this.heat){this.message('Sème la police avant d’entrer','warn');return}
     this.place=this.place?null:of
-    Object.assign(this.walker,this.place?door.in:door.out,{speed:0,drift:0,base:0})
+    const to=this.place?door.in:door.out
+    Object.assign(this.walker,to,{speed:0,drift:0,base:to.base||0})
     this.stance='stand';this.height=this.lift=0;this.timers.street=0
     if(this.place)this.message(of.welcome||of.name)
     this.tell('interior',this.place?.id||null)
@@ -527,7 +529,7 @@ export class Game{
     // go: a thumb pushing towards a heading, more or less.
     const go=k.go,throttle=go?Math.min(1,go.n/.7):Number(!!k.up)-Number(!!k.down),steer=Number(!!k.right)-Number(!!k.left)
     const fast=go?go.n>.93:k.turbo&&throttle>0
-    const pace=this.metro?this.stance==='crouch'?1.4:fast?6:2.8:this.place?this.stance==='crouch'?1.2:fast?3.4:1.9:this.stance==='crouch'?2.8:fast?8.8:4.6
+    const pace=this.metro?this.stance==='crouch'?1.4:fast?6:2.8:this.place?.vast?this.stance==='crouch'?1.4:fast?7.5:3:this.place?this.stance==='crouch'?1.2:fast?3.4:1.9:this.stance==='crouch'?2.8:fast?8.8:4.6
     p.speed+=(throttle*pace*(throttle<0?.6:1)-p.speed)*(1-Math.exp(-dt*12))
     if(Math.abs(p.speed)<.05)p.speed=0
     p.a+=go?delta(go.a,p.a)*(1-Math.exp(-dt*13)):steer*dt*(this.sheltered?2:2.7)

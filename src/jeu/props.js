@@ -2,7 +2,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {shape,whole,leaves} from './modeles.js'
-import {trees,lamps,poles,heads,generator,nodes,along,busStops,monument,beyond,roads,nearestRoad,signSpot,LIMIT} from './city.js'
+import {trees,lamps,poles,heads,generator,nodes,along,busStops,beyond,roads,nearestRoad,signSpot,LIMIT} from './city.js'
 import {separators} from './cycling.js'
 import {roadLevel} from './levels.js'
 import './saint-denis.js' // stands its lamps before they are sorted below
@@ -204,12 +204,6 @@ export function cornerSigns(scene){
 
 export function landmarks(scene){
   const b=new Boxes()
-  // The angel monument on avenue du Parc.
-  const {x,z}=monument,stone=0xcfc6b4,bronze=0x4f9480
-  for(let i=0;i<5;i++)b.add(x,.25+i*.5,z,17-i*2.6,.5,17-i*2.6,stone)
-  b.add(x,6,z,4.6,7.5,4.6,stone);b.add(x,10,z,5.6,.6,5.6,stone);b.add(x,17,z,2.5,14,2.5,stone);b.add(x,24.3,z,3.6,.7,3.6,stone)
-  b.add(x,26.6,z,.9,4,.9,bronze);b.add(x,29,z,.62,.8,.62,bronze);b.add(x-.5,28,z-1.3,.18,3,2.2,bronze,0,.35);b.add(x-.5,28,z+1.3,.18,3,2.2,bronze,0,-.35);b.add(x+.6,29,z,1.6,.2,.2,bronze,0,0,.7)
-  for(const [i,j] of [[1,1],[1,-1],[-1,1],[-1,-1]]){b.add(x+i*5.6,2.6,z+j*5.6,1.8,1.1,2.8,0x7a5a3a);b.add(x+i*5.6,3.5,z+j*5.6-1,1.1,1,1,0x7a5a3a)}
   // Barriers wherever a street leaves the borough.
   const stops=[]
   for(const r of roads){

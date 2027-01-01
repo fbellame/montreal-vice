@@ -50,7 +50,7 @@ Dans la console, en développement : `play()`, `game`, `draw`.
 | `src/jeu/` | Le jeu. Un fichier `x.js` contient les données et les collisions, `x-view.js` le rendu |
 | `quartiers/` | La carte, un dossier par quartier. Voir [docs/quartiers.md](docs/quartiers.md) |
 | `packs/` | Missions, décor, intérieurs, règles : un dossier par pack. Voir [docs/packs.md](docs/packs.md) |
-| `art/blender/` | Les scripts Blender des chars, arbres, personnages, du mobilier urbain et du métro. Voir plus bas |
+| `art/blender/` | Les scripts Blender des chars, arbres, personnages, du mobilier urbain, du métro et des monuments. Voir plus bas |
 | `ville/` | Ce que les quartiers partagent : repère, date des données, découpage |
 | `modeles/` | Les exemples copiés par `npm run nouveau` |
 | `tools/` | Le générateur de quartiers, le contrôle des packs et leurs outils |
@@ -65,6 +65,16 @@ blender -b --factory-startup -P art/blender/gens.py             # src/jeu/art/ge
 blender -b --factory-startup -P art/blender/gens.py -- essai    # et des images dans .cache/art/
 cwebp -exact -q 82 .cache/art/feuilles.png -o src/jeu/art/feuilles.webp   # après arbres.py
 ```
+
+Les monuments ont leurs propres scripts : `monuments.py` pour l'extérieur, `salles.py` pour les cinq intérieurs (lumière comprise). Nomme ceux à refaire, puis rassemble les obstacles et les plans :
+
+```
+blender -b --factory-startup -P art/blender/monuments.py -- essai stade biosphere
+blender -b --factory-startup -P art/blender/salles.py -- essai notredame
+node art/blender/reunir.mjs                                   # src/jeu/monuments-plans.js
+```
+
+Leurs fichiers sont dans `src/jeu/art/monuments/` et se chargent seulement quand on s'en approche.
 
 `BLENDER_GPU=CUDA` (ou `OPTIX`, `METAL`) fait les rendus sur la carte graphique.
 

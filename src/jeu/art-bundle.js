@@ -6,6 +6,7 @@ import rue from './art/rue.bin?url'
 import metro from './art/metro.bin?url'
 import feuilles from './art/feuilles.webp?url'
 const urls={chars,arbres,gens,rue,metro,feuilles}
+for(const [f,url] of Object.entries(import.meta.glob('./art/monuments/*.bin',{query:'?url',import:'default',eager:true})))urls[f.slice(6,-4)]=url
 export async function bytes(name){
   // The offline copy carries everything in the page itself.
   const inside=document.getElementById('art-'+name)

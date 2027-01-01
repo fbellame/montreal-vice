@@ -1,3 +1,4 @@
+import {sights} from './monuments.js'
 import {spot} from './cast.js'
 import {rails,cycle,along,areas,roads,roadsNear,nearestRoad,buildings,box,quartiers,limits,metro,bixi,beyond,LIMIT} from './city.js'
 import {entrances,lines as metros} from './metro.js'
@@ -67,6 +68,7 @@ export function points(g,close=true){
   list.push({x:g.home.x,z:g.home.z,color:'#4fe0b0',label:'P',home:true,name:'Planque'})
   for(const s of gas)list.push({x:s.x,z:s.z,color:'#f2b632',label:'E',name:'Essence '+s.name+' · '+s.street})
   for(const o of g.pins)if(!o.pack.failed)list.push({x:o.x,z:o.z,color:o.color,label:o.label,name:o.name})
+  for(const m of sights)list.push({x:m.door?.x??m.x,z:m.door?.z??m.z,color:'#ffe08a',label:'★',sight:true,name:m.name})
   // From afar one mark per station; close up, every door.
   if(close)for(const e of entrances)list.push({x:e.x,z:e.z,color:'#4d9ae8',label:'M',name:'Métro '+e.st.name+' · '+e.name})
   else for(const m of marks)list.push({x:m.x,z:m.z,color:'#4d9ae8',label:'M',name:'Métro '+m.name})
@@ -189,7 +191,7 @@ export function atlas(g){
   }
   // Faces last: they are what one looks for.
   const marks=points(g,camera.s>.9),picked=camera.pick
-  for(const o of marks)if(!o.mission&&(!far||o.label==='P'||o.label==='M'))pin(ctx,X(o.x),Y(o.z),(far&&o.label==='M'?7:11)*k,o.color,o.label)
+  for(const o of marks)if(!o.mission&&(!far||o.label==='P'||o.label==='M'||o.sight))pin(ctx,X(o.x),Y(o.z),(far&&(o.label==='M'||o.sight)?7:11)*k,o.color,o.label)
   for(const o of marks)if(o.mission&&o.mission!==camera.mission){ctx.globalAlpha=g.jobs.done.includes(o.mission.id)?.55:1;face(ctx,X(o.x),Y(o.z),15*k,o.look);ctx.globalAlpha=1}
   if(g.destination)pin(ctx,X(g.destination.x),Y(g.destination.z),8*k,ink.route)
   if(g.jobs.target)pin(ctx,X(g.jobs.target.x),Y(g.jobs.target.z),8*k,ink.route)

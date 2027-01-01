@@ -3,6 +3,7 @@
 import {ville,sources,souterrain} from '#quartiers'
 import {retouches} from './packs.js'
 import {relief} from './relief.js'
+import {replaces,oratory,TERRACE,MODELLED} from './monuments-liste.js'
 
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -177,6 +178,8 @@ function building(q,id,[kind,floors,front,setback,list]){
   let x=0,z=0
   for(const o of p){x+=o.x;z+=o.z}
   x/=p.length;z/=p.length
+  const mark=replaces(id,x,z)
+  if(mark){if(mark.id==='biosphere')return null;look=MODELLED} // one walks in under the sphere
   return {q,id,look,kind,floors,front,base:relief(x,z),setback:setback/10,p,x,z,signs:[],color:fix?.couleur,trim:fix?.bordure,bare:fix?.escalier===false,height:fix?.hauteur||heights[look]||(kind===4?2.9:kind===2?12:floors*storey+.7)}
 }
 function raise(b){
@@ -437,6 +440,7 @@ function* build(q,decor){
       trees.push(t);if(girth>13)post(t.x,t.z,Math.max(.13,girth/200),'tree',{q,y:t.y});if(!(++n%80))yield
     }
   }
+  if(quartierAt(oratory)===q)raise({q,id:0,look:MODELLED,kind:3,floors:12,front:-1,base:TERRACE,setback:0,p:oratory.areas[0].p.map(([x,z])=>({x,z})).reverse(),x:oratory.x,z:oratory.z,signs:[],bare:true,height:40})
   for(const r of roads)if(r.q===q){light(r);if(!(++n%20))yield}
   for(const k of signalled)if(k.q===q)stand(k)
   // Lamps already standing where this district now has a wall.

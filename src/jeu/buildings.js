@@ -1,5 +1,6 @@
 // Real footprints, extruded and dressed by a facade shader. Brick, stone,
 // windows, doors and shopfronts are drawn per wall in metres.
+import {MODELLED} from './monuments-liste.js'
 import * as T from 'three'
 import {generator,storey} from './city.js'
 import {surface} from './materials.js'
@@ -137,6 +138,7 @@ export function buildChunk(list){
     return inner
   }
   for(const b of list){
+    if(b.look===MODELLED)continue // see monuments-view.js
     const M=heroes[b.look]?.mansard;rise=b.base
     const s=styleOf(b),H=b.height,top=H+(b.kind===4||M?0:.45)
     C.set(s.color);D.set(s.trim);const body=[C.r*255,C.g*255,C.b*255],accent=[D.r*255,D.g*255,D.b*255]

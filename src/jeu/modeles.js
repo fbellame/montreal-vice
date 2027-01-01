@@ -16,6 +16,9 @@ async function foliage(){
 const [leaves,...kits]=await Promise.all([foliage(),...['chars','arbres','gens','rue','metro'].map(open)])
 const [chars,arbres,gens,rue,metro]=kits,K={chars,arbres,gens,rue,metro}
 export {leaves}
+// Landmarks come in one by one, as the player gets near: see monuments-view.js.
+export async function fetchKit(name){K[name]??=await open(name);return K[name]}
+export const releaseKit=name=>{delete K[name]}
 
 const linear=Uint16Array.from({length:256},(_,i)=>{const v=i/255;return Math.round((v<=.04045?v/12.92:((v+.055)/1.055)**2.4)*65535)})
 export const groups=(kit,name)=>Object.keys(K[kit].items[name])
