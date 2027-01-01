@@ -35,6 +35,10 @@
     "#quartiers": {
       "node": "./src/jeu/disk.js",
       "default": "./src/jeu/bundle.js"
+    },
+    "#art": {
+      "node": "./src/jeu/art-disk.js",
+      "default": "./src/jeu/art-bundle.js"
     }
   }
 }

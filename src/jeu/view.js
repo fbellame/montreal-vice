@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {playerModel} from '../vehicles.js'
+import {playerModel} from './corps.js'
 import {glow as halo} from '../art.js'
 import {clearance,delta,clamp,dist,bearing,quartierAt,onArrival,onDeparture} from './city.js'
 import {treasures} from './missions.js'
@@ -23,7 +23,7 @@ import {furnishScene} from './api-view.js'
 import {gpsView} from './gps-view.js'
 import {castView} from './cast-view.js'
 
-const FAR=950,DETAIL=165,FURNITURE=430,TREES=130
+const FAR=950,DETAIL=165,FURNITURE=430,TREES=45
 // Distance to the first bus on the way to the camera: it is tall enough to swallow it.
 function behind(game,p,dx,dz,max){
   let best=max
@@ -184,7 +184,7 @@ export function view(game){
 
     light(cam,game,p);for(const D of districts.values())D.live(game,p,dt);corners(p,t);poolMaterial.opacity=env.night.value*.5
     if(car){car.pitch=(car.pitch||0)+((clamp((car.speed-(car.was??car.speed))/Math.max(dt,.004),-30,20)*.0022)-(car.pitch||0))*.12;car.was=car.speed;const l=clamp(delta(car.a,car.wasA??car.a)/Math.max(dt,.004)*.16,-.45,.45);car.lean=(car.lean||0)+(l-(car.lean||0))*.15;car.wasA=car.a}
-    cars.draw(game,p,260)
+    cars.draw(game,p,260,cam.position)
     me.visible=(foot||bike)&&!inside&&!(filmed&&dist(p,cam.position)<1.8)
     if(me.visible){
       Object.assign(pose,{airborne:game.airborne,stance:bike?'crouch':game.stance,landing:game.landing,height:bike?.42:game.height});pose.game.clock=t

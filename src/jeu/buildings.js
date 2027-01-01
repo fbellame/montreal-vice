@@ -38,7 +38,10 @@ const wallMaterial=surface({
     float bays=max(1.,floor(L/(kind==3?3.1:2.45))),bw=L/bays,bay=floor(u/bw),fl=floor(y/3.3),ly=y-fl*3.3,lx=u-(bay+.5)*bw;
     float h=hash(vec2(bay+seed*3.1,fl+seed*1.7));
     vec3 dir=normalize(vWorld-cameraPosition);
-    vec3 glass=mix(vec3(.06,.08,.1),mix(vec3(.42,.52,.6),vec3(.05,.06,.12),night),.25+.5*pow(1.-abs(dir.y),3.)*(.6+.4*vnoise(vec2(u*.7+seed,y*.35))));
+    vec3 face=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
+    // Old panes are never quite flat: each one tilts the street a little differently.
+    vec3 bent=normalize(face+vec3(h-.5,(vnoise(vec2(u*1.3+seed,y*.9))-.5)*.6,fract(h*7.)-.5)*.07);
+    vec3 glass=mix(vec3(.045,.06,.075),mirrored(reflect(dir,bent),zenith,horizon,night),.24+.6*pow(1.-abs(dot(dir,face)),3.));
     bool shop=front&&kind==1&&y<3.95;
     float topY=H-.95;
     if(shop){
@@ -49,6 +52,7 @@ const wallMaterial=surface({
       float bar=max(step(abs(abs(sx)-w*.17),.035)*door,step(abs(y-2.35),.035));
       c=mix(vTrim,inside,pane*(1.-bar));
       lamp+=pane*(1.-bar)*vec3(1.,.72,.42)*night*(.45+.35*hash(vec2(floor(u/w),seed+4.)))*(.6+.4*vnoise(vec2(u*2.,y*3.)));
+      c*=1.-pane*.45*(1.-smoothstep(.0,.55,2.78-y));
       c=mix(c,mix(vTrim*.8,vec3(.12),.35),step(2.92,y));
     }else if(kind==4){
       if(front||L>2.5&&L<7.&&seed>90.){float d=box(vec2(u,y),vec2(L/2.,1.1),vec2(min(1.25,L/2.-.3),1.08),e);c=mix(c,vTrim*(.75+.25*step(.12,fract(y/.52))),d);}
@@ -82,11 +86,15 @@ const wallMaterial=surface({
           c=mix(c,frame,w);
           float curtain=step(.55,h)*step(abs(lx),hw)*smoothstep(-.2,.2,abs(lx)-hw*.45);
           c=mix(c,mix(glass,vec3(.5,.47,.42),curtain*.5),in1*(1.-bar));
+          // Set back in the wall: the lintel and one side cast their shade, the sill its own below.
+          float top=hi-.2+arch;c*=1.-w*.5*max(1.-smoothstep(.0,.26,top-ly),1.-smoothstep(.0,.13,lx+hw));
+          c*=1.-.32*(1.-w)*step(abs(lx),hw+.13)*step(ly,lo-.17)*smoothstep(lo-.42,lo-.17,ly);
           float on=step(h,.36);
           lamp+=in1*(1.-bar)*on*mix(vec3(1.,.62,.3),vec3(.95,.8,.6),hash(vec2(h,seed)))*night*(.55+.35*curtain);
         }
       }
     }else if(front&&kind<2)c=mix(c*.95,vTrim,.0);
+    if(front&&kind<2)c*=1.-.34*smoothstep(H-1.9,H-.75,y); // under the cornice
     }
     c*=mix(.72,1.,smoothstep(0.,.9,y)); // grime and contact shade
     c=mix(c,vec3(.86,.9,.96),snow*(1.-smoothstep(.12,.3,y+.12*vnoise(vec2(u,seed))))*.9);

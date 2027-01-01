@@ -1,7 +1,8 @@
 // Trees, lamps, wires, signals and signs, streamed by chunk.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {trees,lamps,poles,heads,generator,nodes,along,busStops,monument,beyond,roads,LIMIT} from './city.js'
+import {shape,whole,leaves} from './modeles.js'
+import {trees,lamps,poles,heads,generator,nodes,along,busStops,monument,beyond,roads,nearestRoad,LIMIT} from './city.js'
 import {separators} from './cycling.js'
 import {roadLevel} from './levels.js'
 import './saint-denis.js' // stands its lamps before they are sorted below
@@ -9,51 +10,50 @@ import {CHUNK,chunkKey,Boxes,cube,plain} from './buildings.js'
 import {surface,env} from './materials.js'
 import {scatter,tile} from './tuiles.js'
 
-const at=(g,x,y,z,sx=1,sy=sx,sz=sx,rx=0,ry=0,rz=0)=>{g=g.clone();g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz)));return g.index?g.toNonIndexed():g}
-const shade=(g,f)=>{const p=g.attributes.position,c=[];for(let i=0;i<p.count;i++){const v=f(p.getX(i),p.getY(i),p.getZ(i));c.push(v,v,v)}g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g}
-function clump(seed,fine=1){
-  const r=generator(seed),parts=[]
-  for(const [x,y,z,s] of [[0,.66,0,.36],[.2,.52,.1,.29],[-.2,.56,.08,.29],[.03,.5,-.22,.29],[-.04,.82,.02,.22]]){
-    const g=new T.IcosahedronGeometry(1,fine),p=g.attributes.position,memo=new Map()
-    for(let i=0;i<p.count;i++){const k=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>v.toFixed(2)).join();if(!memo.has(k))memo.set(k,.8+r()*.38);const m=memo.get(k);p.setXYZ(i,p.getX(i)*m,p.getY(i)*m,p.getZ(i)*m)}
-    const k=fine?s:s*1.1;parts.push(at(g,x,y,z,k,k*.82,k))
-  }
-  const g=mergeGeometries(parts);g.computeVertexNormals()
-  return shade(g,(x,y)=>.62+.5*y)
-}
-export const crown=clump(5)
-// From afar: a quarter of the leaves, and limbs with three sides.
-const farCrown=clump(5,0)
-const fir=shade(mergeGeometries([[.36,.3,.46],[.58,.22,.36],[.8,.14,.26]].map(([y,r,h])=>at(new T.ConeGeometry(1,1,7,1,true),0,y,0,r,h,r))),(x,y)=>.6+.5*y)
-// One unit is the height of the tree, so limbs keep a natural reach.
-const limb=(n,open)=>(x,y,z,l,rx,rz,w)=>at(new T.CylinderGeometry(.3,1,1,n,1,open),x,y,z,w,l,w,rx,0,rz)
-const timber=(n,limb,open)=>mergeGeometries([at(new T.CylinderGeometry(.6,1,1,n,1,open),0,.25,0,.021,.5,.021),
-  limb(.1,.58,0,.32,0,-.75,.01),limb(-.11,.56,.02,.3,0,.8,.01),limb(0,.6,.11,.32,.7,0,.009),limb(.02,.62,-.11,.32,-.7,.1,.009),limb(0,.68,0,.4,0,0,.011),limb(.09,.76,.06,.22,.5,-.5,.006),limb(-.08,.78,-.05,.22,-.5,.5,.006)])
-const bole=timber(7,limb(5,false),false),farBole=timber(4,limb(3,true),true)
-export function thin(g,far){
-  for(const m of g.children)if(m.geometry===crown||m.geometry===farCrown)m.geometry=far?farCrown:crown
-    else if(m.geometry===bole||m.geometry===farBole)m.geometry=far?farBole:bole
-}
+// A tree is one unit high. part: 0 wood, 1 leaves, 2 needles. The picture of
+// the leaves is grey: the colour comes from the tree, the season and the place.
+const kinds=Object.fromEntries(['erable','orme','fevier','pommetier','epinette'].map(k=>[k,['','-loin'].map(l=>whole('arbres',k+l,'part',g=>g==='bois'?0:k==='epinette'?2:1))]))
+export const crown=(()=>{const g=shape('arbres','erable','feuille');g.setAttribute('part',new T.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(1),1));return g})()
+const still='attribute float part;',shed='transformed*=mix(1.,max(.001,leaf),step(.5,part)*step(part,1.5));'
 export const leafMaterial=surface({
-  options:{vertexColors:true,side:T.DoubleSide},
+  options:{vertexColors:true,side:T.DoubleSide,map:leaves,alphaTest:.5,alphaToCoverage:true},
+  head:still+'varying float vPart,vTree,vShade;',
   vertex:`
+  vPart=part;vShade=color.g;vTree=0.;
   #ifdef USE_INSTANCING
-    vec4 root=instanceMatrix*vec4(0.,0.,0.,1.);
-    float evergreen=step(instanceColor.r/(instanceColor.g+.001),.32);
-    transformed*=mix(max(.001,leaf),1.,evergreen);
-    transformed.x+=sin(time*1.3+root.x*.3+position.y*3.)*.006*position.y;
+    vec4 root=instanceMatrix*vec4(0.,0.,0.,1.);vTree=fract(sin(dot(floor(root.xz*4.),vec2(12.99,78.23)))*43758.5);
+    `+shed+`
+    transformed.xz+=vec2(sin(time*1.3+root.x*.3+position.y*3.),cos(time*1.1+root.z*.3+position.x*9.))*.005*position.y*step(.5,part);
   #endif`,
+  tint:`
+  #ifdef USE_INSTANCING_COLOR
+    if(part<.5)vColor.rgb=color*mix(vec3(.17,.12,.085),vec3(.25,.21,.175),fract(instanceMatrix[3][0]*.37));
+  #endif`,
+  fragHead:'varying float vPart,vTree,vShade;',
   color:`
-    float ever=step(vColor.r/(vColor.g+.001),.32);
-    float q=hash(floor(vWorld.xz*.12));
-    vec3 au=mix(vec3(.72,.22,.05),vec3(.86,.55,.08),q);
-    diffuseColor.rgb=mix(diffuseColor.rgb,au*(.55+.75*vColor.g),fall*(1.-ever));
-    diffuseColor.rgb*=.86+.28*vnoise(vWorld.xz*1.7+vWorld.y);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.92,.97),snow*ever*.55*step(.5,vnoise(vWorld.xz*2.+vWorld.y)));
+    float leafy=step(.5,vPart),ever=step(1.5,vPart);
+    // From afar small leaves would melt away: give them back what the picture lost.
+    vec2 texel=fwidth(vMapUv)*1024.;diffuseColor.a*=1.+.3*max(0.,log2(max(texel.x,texel.y)));
+    vec3 au=vTree<.3?vec3(.62,.1,.03):vTree<.62?vec3(.8,.3,.04):vTree<.88?vec3(.82,.56,.07):vec3(.34,.36,.08);
+    diffuseColor.rgb=mix(diffuseColor.rgb,au*vShade*sampledDiffuseColor.rgb*1.5,fall*leafy*(1.-ever));
+    diffuseColor.rgb*=.84+.3*vnoise(vWorld.xz*1.1+vWorld.y);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.92,.97),snow*(ever*.6*step(.5,vnoise(vWorld.xz*2.+vWorld.y))+(1.-leafy)*.35*step(.62,vnoise(vWorld.xz*5.+vWorld.y*2.))));
     // Never let foliage hide the player: thin it out right in front of the lens.
-    float near=length(vWorld-cameraPosition);if(near<9.&&hash(gl_FragCoord.xy)>smoothstep(3.,9.,near))discard;`
+    float near=length(vWorld-cameraPosition);if(near<9.&&hash(gl_FragCoord.xy)>smoothstep(3.,9.,near))discard;`,
+  // Leaves are lit as the round mass they belong to, whichever side one sees.
+  normal:'if(vPart>.5)normal=normalize(vNormal);',
+  emit:'totalEmissiveRadiance+=diffuseColor.rgb*horizon*leafy*.16;'
 })
-const bark=surface({options:{},color:'diffuseColor.rgb*=.8+.4*vnoise(vec2(vWorld.x*9.+vWorld.z*9.,vWorld.y*2.));'})
+// Their shadow has holes too, and none once the leaves have fallen.
+const cast=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:leaves,alphaTest:.5,side:T.DoubleSide})
+cast.onBeforeCompile=s=>{s.uniforms.leaf=env.leaf;s.vertexShader='uniform float leaf;'+still+'\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+shed)}
+// Street furniture, light up close and lighter from afar.
+const fixtures=Object.fromEntries(['lampadaire','lanterne','mat','poteau','feu','arret'].map(k=>[k,['','-loin'].map(l=>shape('rue',k+l,'body'))])),globe=shape('rue','globe','body')
+// A whole city shows its lights at once: two plain discs each.
+const lens=mergeGeometries([new T.CircleGeometry(.125,9).translate(0,0,.115),new T.CircleGeometry(.125,9).rotateY(Math.PI).translate(0,0,-.115)])
+const iron=surface({options:{vertexColors:true},color:'diffuseColor.rgb*=.9+.16*vnoise(vec2(vWorld.x*7.+vWorld.z*7.,vWorld.y*3.));'})
+const twins=new Map();for(const [near,far] of [...Object.values(kinds),...Object.values(fixtures)])for(const g of [near,far])twins.set(g,{near,far})
+export function thin(g,far){for(const m of g.children){const t=twins.get(m.geometry);if(t)m.geometry=far?t.far:t.near}}
 const group=(list,q)=>{const m=new Map();for(const o of list)if(o.q===q){const k=chunkKey(o.x,o.z);if(!m.has(k))m.set(k,[]);m.get(k).push(o)}return m}
 // What stands in a district, by chunk. Bike kerbs are known once its ground is painted.
 export function inventory(q){
@@ -69,54 +69,44 @@ export {halo,pool}
 
 export function furnish(by,key){
   const g=new T.Group(),random=generator(key.length*977+Number(key.split(',')[0])*31+Number(key.split(',')[1])*17+9000)
-  const list=by.trees.get(key)||[],green=[0x6d9a3f,0x5a8b3a,0x7da646,0x4f8038,0x87a850]
-  const wood=new Boxes(),leaves=new Boxes(),needles=new Boxes()
+  const list=by.trees.get(key)||[],green=[0x7fae4a,0x6c9f45,0x90b852,0x609143,0x9aba5c]
+  const crop={},plant=k=>crop[k]??=new Boxes()
   for(const t of list){
-    const w=t.h*Math.max(.7,Math.min(1.5,t.girth/200/(t.h*.021))),yaw=random()*6.28,y=t.y||0
-    if(t.kind===1){wood.add(t.x,y,t.z,t.h*.6,t.h*.5,t.h*.6,0x5a4636);needles.add(t.x,y,t.z,t.h,t.h,t.h,[0x2f5a48,0x37654d,0x2a5244][Math.floor(random()*3)],yaw);continue}
-    wood.add(t.x,y,t.z,w,t.h,w,[0x6b5a4a,0x5d5046,0x7a6a58][Math.floor(random()*3)],yaw)
-    const s=(t.kind===2?t.h*1.1:t.h)*(t.wide||1);leaves.add(t.x,y+t.h*.04,t.z,s*1.12,t.h,s*1.12,t.tint?t.tint:t.kind===2&&random()<.3?0xc97a9a:green[Math.floor(random()*green.length)],yaw)
+    const yaw=random()*6.28,y=t.y||0,pick=random()
+    if(t.kind===1){plant('epinette').add(t.x,y,t.z,t.h*1.15,t.h,t.h*1.15,[0x3f7a5e,0x4a8464,0x386d58][Math.floor(random()*3)],yaw);continue}
+    const s=t.h*(t.wide||1)*(.92+.2*random()),k=t.kind===2?'pommetier':pick<.45?'erable':pick<.72?'fevier':'orme'
+    plant(k).add(t.x,y,t.z,s,t.h,s,t.tint?t.tint:t.kind===2&&random()<.3?0xe0a0bc:green[Math.floor(random()*green.length)],yaw)
   }
-  if(wood.m.length)g.add(wood.mesh(bark,bole))
-  if(leaves.m.length)g.add(leaves.mesh(leafMaterial,crown))
-  if(needles.m.length)g.add(needles.mesh(leafMaterial,fir))
-  const metal=new Boxes(),lit=new Boxes(),pools=new Boxes(),wires=[]
+  for(const [k,b] of Object.entries(crop)){const m=b.mesh(leafMaterial,kinds[k][0]);m.customDepthMaterial=cast;g.add(m)}
+  const metal=new Boxes(),lit=new Boxes(),globes=new Boxes(),pools=new Boxes(),wires=[],stock={}
+  const stand=(k,o,a=o.a)=>(stock[k]??=new Boxes()).add(o.x,o.y||0,o.z,1,1,1,0xffffff,-a)
   for(const l of by.lamps.get(key)||[]){
     const dx=Math.sin(l.a),dz=-Math.cos(l.a)
-    if(l.lantern){ // black post-top lantern
-      metal.add(l.x,.4,l.z,.34,.8,.34,0x17191b);metal.add(l.x,2,l.z,.12,3.4,.12,0x17191b);metal.add(l.x,3.72,l.z,.34,.1,.34,0x17191b);metal.add(l.x,4.32,l.z,.56,.1,.56,0x17191b);metal.add(l.x,4.45,l.z,.32,.18,.32,0x17191b);metal.add(l.x,4.6,l.z,.07,.2,.07,0x17191b)
-      for(const [i,j] of [[1,1],[1,-1],[-1,1],[-1,-1]])metal.add(l.x+i*.18,4.02,l.z+j*.18,.04,.56,.04,0x17191b)
-      lit.add(l.x,4.02,l.z,.26,.48,.26,0xffe3b0);pools.add(l.x,.03,l.z,11,1,11,0xffffff);continue
-    }
-    if(l.tall){ // weathered steel mast standing on a pier of the balustrade
-      metal.add(l.x,5.4,l.z,.2,8,.2,0xa9a69e);let px=0,py=9.4
-      for(let i=1;i<=6;i++){const f=i/6*1.45,qx=2.7*(1-Math.cos(f)),qy=9.4+1.5*Math.sin(f),r=Math.hypot(qx-px,qy-py);metal.add(l.x+dx*(px+qx)/2,(py+qy)/2,l.z+dz*(px+qx)/2,.12,.12,r+.05,0xa9a69e,-l.a,Math.atan2(qy-py,qx-px));px=qx;py=qy}
-      metal.add(l.x+dx*2.8,py-.02,l.z+dz*2.8,.32,.16,.8,0x3b3f41,-l.a);lit.add(l.x+dx*2.8,py-.12,l.z+dz*2.8,.22,.05,.55,0xffe3b0,-l.a);continue
-    }
-    metal.add(l.x,3.4,l.z,.12,6.8,.12,0x2d3433);metal.add(l.x,.35,l.z,.26,.7,.26,0x2d3433)
-    metal.add(l.x+dx*.85,6.75,l.z+dz*.85,.08,.08,1.8,0x2d3433,-l.a);metal.add(l.x+dx*1.7,6.68,l.z+dz*1.7,.3,.14,.6,0x2d3433,-l.a)
-    lit.add(l.x+dx*1.7,6.59,l.z+dz*1.7,.22,.05,.48,0xffe3b0,-l.a);pools.add(l.x+dx*2,.03,l.z+dz*2,15,1,15,0xffffff)
+    if(l.lantern){stand('lanterne',l);globes.add(l.x,0,l.z,1,1,1,0xffe3b0);pools.add(l.x,.03,l.z,11,1,11,0xffffff);continue}
+    if(l.tall){stand('mat',l);lit.add(l.x+dx*2.8,10.76,l.z+dz*2.8,.22,.05,.55,0xffe3b0,-l.a);continue}
+    stand('lampadaire',l);lit.add(l.x+dx*1.7,6.7,l.z+dz*1.7,.2,.05,.44,0xffe3b0,-l.a);pools.add(l.x+dx*2,.03,l.z+dz*2,15,1,15,0xffffff)
   }
   let last=null
   for(const p of by.poles.get(key)||[]){
-    metal.add(p.x,4.4,p.z,.24,8.8,.24,0x6a5140);metal.add(p.x,8,p.z,1.9,.13,.13,0x5a4434,-p.a);metal.add(p.x+.25,6.6,p.z,.4,.8,.4,0x8a8d90)
+    stand('poteau',p)
     if(last&&Math.hypot(p.x-last.x,p.z-last.z)<48)for(const o of [-.8,.8]){
-      const pt=(q,y)=>[q.x+Math.cos(q.a)*o,y,q.z+Math.sin(q.a)*o],a=pt(last,8.05),b=pt(p,8.05)
-      const same=Math.cos(p.a-last.a)>0?1:-1,c=[p.x+Math.cos(p.a)*o*same,8.05,p.z+Math.sin(p.a)*o*same],m=[(a[0]+c[0])/2,7.35,(a[2]+c[2])/2]
+      const pt=(q,y)=>[q.x+Math.cos(q.a)*o,y,q.z+Math.sin(q.a)*o],a=pt(last,8.22),b=pt(p,8.22)
+      const same=Math.cos(p.a-last.a)>0?1:-1,c=[p.x+Math.cos(p.a)*o*same,8.22,p.z+Math.sin(p.a)*o*same],m=[(a[0]+c[0])/2,7.5,(a[2]+c[2])/2]
       wires.push(...a,...m,...m,...c)
     }
     last=p
   }
-  for(const s of by.bus.get(key)||[]){metal.add(s.x,1.4,s.z,.07,2.8,.07,0x8a9298);metal.add(s.x,2.55,s.z,.5,.62,.05,0x1b6fc0);metal.add(s.x,2.68,s.z,.34,.16,.07,0xffffff)}
-  for(const h of by.heads.get(key)||[]){
-    metal.add(h.x,2.7,h.z,.13,5.4,.13,0x3b3f41);metal.add(h.x,4.75,h.z,1.25,.42,.3,0x15171a);metal.add(h.x,4.2,h.z,.3,.42,1.25,0x15171a)
-  }
+  // The sign of a stop is read from along the street.
+  for(const s of by.bus.get(key)||[])stand('arret',s,nearestRoad(s)?.a||0)
+  for(const h of by.heads.get(key)||[])stand('feu',h,0)
   // Bike track kerbs and flexible posts.
   for(const c of by.curbs.get(key)||[]){
     if(c.curb)metal.add(c.x,c.y+.09,c.z,.24,.18,2.1,0xc6c1b6,-c.a,c.tilt)
     if(c.post){metal.add(c.x,c.y+.5,c.z,.09,.95,.09,0xf1efe8);metal.add(c.x,c.y+.78,c.z,.1,.12,.1,0x2f8f5b);metal.add(c.x,c.y+.03,c.z,.26,.06,.26,0x23262a)}
   }
   if(metal.m.length)g.add(metal.mesh(plain))
+  for(const [k,b] of Object.entries(stock))g.add(b.mesh(iron,fixtures[k][0]))
+  if(globes.m.length){const m=globes.mesh(bulb,globe,false);m.receiveShadow=false;g.add(m)}
   if(lit.m.length){const m=lit.mesh(bulb,cube,false);m.receiveShadow=false;g.add(m)}
   if(pools.m.length){const m=pools.mesh(poolMaterial,pool,false);m.receiveShadow=false;m.renderOrder=-3;g.add(m)}
   if(wires.length)g.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(wires,3)),wire))
@@ -129,9 +119,9 @@ export function signals(scene,q){
   const off=[0x3a1210,0x3a2c0c,0x0d3018],on=[0xff3a28,0xffb52a,0x35e07a],sets=[]
   for(let axis=0;axis<2;axis++)for(let c=0;c<3;c++){
     const b=new Boxes(),o=(c-1)*.36
-    for(const h of heads)if(h.q===q)axis?b.add(h.x,4.2,h.z+o,.36,.25,.25,0xffffff):b.add(h.x+o,4.75,h.z,.25,.25,.36,0xffffff)
+    for(const h of heads)if(h.q===q)axis?b.add(h.x,4.2,h.z+o,1,1,1,0xffffff,Math.PI/2):b.add(h.x+o,4.75,h.z,1,1,1,0xffffff)
     if(!b.m.length)continue
-    const mat=new T.MeshBasicMaterial(),m=b.mesh(mat,cube,false);m.receiveShadow=false;scene.add(m);sets.push({mat,axis,c})
+    const mat=new T.MeshBasicMaterial(),m=b.mesh(mat,lens,false);m.receiveShadow=false;scene.add(m);sets.push({mat,axis,c})
   }
   return game=>{const s=game.axis();for(const {mat,axis,c} of sets)mat.color.set((s[axis]===c?on:off)[c])}
 }
@@ -204,7 +194,7 @@ export function cornerSigns(scene){
       for(const l of named){
         if(done.has(l.road.name)||done.size>1)continue
         const s=new T.Mesh(panel,new T.MeshLambertMaterial({map:face(l.road.name),side:T.FrontSide})),back=s.clone(),a=along(l.road,1,l.dir).a
-        s.position.y=back.position.y=2.95-done.size*.38;s.rotation.y=-a+Math.PI/2;back.rotation.y=s.rotation.y+Math.PI;g.add(s,back);done.add(l.road.name)
+        s.position.y=back.position.y=2.95-done.size*.38;s.rotation.y=-a+Math.PI/2;back.rotation.y=s.rotation.y+Math.PI;s.translateX(.92);back.translateX(-.92);g.add(s,back);done.add(l.road.name)
       }
       scene.add(g);live.set(n,g)
     }

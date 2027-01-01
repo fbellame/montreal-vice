@@ -19,7 +19,7 @@ const keys=[
 ]
 const A=new T.Color(),B=new T.Color()
 export function sky(scene){
-  const u={zenith:{value:new T.Color()},horizon:{value:new T.Color()},sunDir:{value:new T.Vector3()},sunColor:{value:new T.Color()},night:env.night,time:env.time}
+  const u={zenith:env.zenith,horizon:env.horizon,sunDir:{value:new T.Vector3()},sunColor:{value:new T.Color()},night:env.night,time:env.time}
   scene.fog=new T.FogExp2(0xffffff,.00165)
   const dome=new T.Mesh(new T.SphereGeometry(3000,40,20),new T.ShaderMaterial({uniforms:u,side:T.BackSide,depthWrite:false,depthTest:false,
     vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

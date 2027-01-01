@@ -50,12 +50,23 @@ Dans la console, en développement : `play()`, `game`, `draw`.
 | `src/jeu/` | Le jeu. Un fichier `x.js` contient les données et les collisions, `x-view.js` le rendu |
 | `quartiers/` | La carte, un dossier par quartier. Voir [docs/quartiers.md](docs/quartiers.md) |
 | `packs/` | Missions, décor, intérieurs, règles : un dossier par pack. Voir [docs/packs.md](docs/packs.md) |
+| `art/blender/` | Les scripts Blender des chars, arbres, personnages et du mobilier urbain. Voir plus bas |
 | `ville/` | Ce que les quartiers partagent : repère, date des données, découpage |
 | `modeles/` | Les exemples copiés par `npm run nouveau` |
 | `tools/` | Le générateur de quartiers, le contrôle des packs et leurs outils |
 | `tests/` | Simulation testée sans navigateur, avec un hasard fixé |
 
 Unités : mètres. +x = est montréalais, −z = nord montréalais.
+
+Les modèles de `src/jeu/art/` sont générés avec Blender 5.3. Pour en refaire un, change son script (`chars`, `arbres`, `gens` ou `rue`), puis :
+
+```
+blender -b --factory-startup -P art/blender/gens.py             # src/jeu/art/gens.bin
+blender -b --factory-startup -P art/blender/gens.py -- essai    # et des images dans .cache/art/
+cwebp -exact -q 82 .cache/art/feuilles.png -o src/jeu/art/feuilles.webp   # après arbres.py
+```
+
+`BLENDER_GPU=CUDA` (ou `OPTIX`, `METAL`) fait les rendus sur la carte graphique.
 
 ## Contribuer
 
