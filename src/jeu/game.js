@@ -38,7 +38,7 @@ export class Game{
     this.clock=0;this.hour=16.6;this.cash=0;this.health=100;this.ammo=8;this.boost=1
     this.heat=0;this.evasion=0;this.caught=0;this.seen=null;this.cool=0;this.shake=0;this.flash=0;this.bikes=true
     this.home={x:start.x,z:start.z,name:start.name,set:false}
-    this.owned={kit:false,tank:false};this.paint=0;this.season=0;this.sky=0;this.radio=1
+    this.owned={kit:false,tank:false};this.paint=0;this.season=0;this.sky=0;this.radio=3
     this.found=new Set()
     this.traffic=[];this.loose=[];this.parked=[];this.cops=[];this.peds=[];this.bagels=[];this.cones=[];this.docks=[]
     this.walker=this.spawn(0,0,0,0,0);this.metro=null;this.place=null
