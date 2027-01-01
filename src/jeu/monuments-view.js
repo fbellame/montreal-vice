@@ -6,7 +6,8 @@ import {surface,env,noise} from './materials.js'
 import {list,landmark,slope,STAIRS,TERRACE,FAR} from './monuments-liste.js'
 import {crowd} from './fleet.js'
 import {delta} from './city.js'
-import './monuments.js'
+import {halls} from './monuments.js'
+import {hall,label} from './salles-view.js'
 
 const PARTS=['body','pierre','metal','verre','glow','cuivre','trame','percee','ruban','noire','vitrail','beton','brique','dore']
 const facade=()=>surface({
@@ -81,6 +82,7 @@ const EXTRAS={
     // Fifteen seconds of its real rhythm: on, off, on, off.
     return t=>{const on=t%3<1.9?1:.22;for(const m of [a,b])m.material.color.setScalar(Math.min(1.2,(.5+.75*env.night.value)*on))}
   },
+  marie(g){const s=board('MARIE · REINE · DU · MONDE',17,.92,'#3f3b33');s.position.set(.5,18.85,-59.5);s.rotation.y=Math.PI-.01;s.material.side=T.FrontSide;g.add(s)},
   centrebell(g){const s=board('CENTRE BELL',24,4,'#ffffff');
     // Over the glazed entrance: the long side that looks north.
     const m=landmark.centrebell,p=m.areas[0].p,[a,b]=p.map((a,i)=>[a,p[(i+1)%p.length]]).filter(([a,b])=>Math.hypot(a[0]-b[0],a[1]-b[1])>40).sort((e,f)=>e[0][1]+e[1][1]-f[0][1]-f[1][1])[0],l=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/l,nz=(b[0]-a[0])/l,k=nz>0?-1:1
@@ -134,18 +136,20 @@ export function monumentsView(scene){
 
   // ——— Inside
   const room=new T.Scene(),rooms=new Map(),people=crowd(room,20);room.background=new T.Color(0x0b0a0c);room.add(new T.HemisphereLight(0xfff4e0,0x8a7a66,2.6))
-  const baked=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});let heading=0,floor=0,eye=1.62,was=null
+  let heading=0,floor=0,eye=1.62,was=null
+  const wait=label('Les portes s’ouvrent…',1.5,.2,'#f3e6c4');wait.material.depthTest=false;wait.renderOrder=9;room.add(wait)
   function open(id){
     if(rooms.has(id))return;rooms.set(id,null)
-    const kit='monuments/salle-'+id;fetchKit(kit).then(()=>{const o=new T.Mesh(whole(kit,'salle','part',()=>0),baked);releaseKit(kit);o.visible=false;rooms.set(id,o);room.add(o)},()=>rooms.delete(id))
+    const kit='monuments/salle-'+id;fetchKit(kit).then(()=>{const o=hall(kit,id,halls.find(h=>h.hall===id).plan,matchMedia('(pointer:coarse)').matches);releaseKit(kit);o.visible=false;rooms.set(id,o);room.add(o)},()=>rooms.delete(id))
   }
   function inside(game,dt,cam,look){
     const p=game.walker,h=game.place,speed=Math.abs(p.speed),t=game.clock;open(h.hall)
     if(was!==h){was=h;heading=p.a+look;floor=p.base;eye=1.62}
     heading+=delta(p.a+look,heading)*(1-Math.exp(-dt*16));floor+=(p.base-floor)*(1-Math.exp(-dt*12));eye+=((game.stance==='crouch'?.95:1.62)-eye)*(1-Math.exp(-dt*9))
-    for(const [id,o] of rooms)if(o){o.visible=id===h.hall;if(o.visible){o.position.set(h.frame.x,0,h.frame.z);o.rotation.y=-h.frame.a}}
+    for(const [id,o] of rooms)if(o){o.visible=id===h.hall;if(o.visible){o.position.set(h.frame.x,0,h.frame.z);o.rotation.y=-h.frame.a;o.tick(t)}}
     cam.position.set(p.x,floor+eye+Math.sin(t*9)*.014*Math.min(1,speed),p.z);cam.rotation.set(.04,-heading,0);cam.fov=cam.aspect<.85?84:70;cam.near=.05;cam.updateProjectionMatrix();cam.updateMatrixWorld()
-    for(const n of h.visitors){const q=h.frame.world(n.u,n.v);people.person({...n,x:q.x,z:q.z,a:h.frame.a+n.a+Math.sin(t*.2+n.id)*.5},t,game.season===2)}
+    wait.visible=!rooms.get(h.hall);if(wait.visible){wait.position.set(0,0,-2).applyMatrix4(cam.matrixWorld);wait.quaternion.copy(cam.quaternion)}
+    else for(const n of h.visitors){const q=h.frame.world(n.u,n.v);people.person({...n,x:q.x,z:q.z,a:h.frame.a+n.a+Math.sin(t*.2+n.id)*.5},t,game.season===2)}
     people.flush();return heading
   }
   return {plan,room,inside,live(t){was=null;haze.value.copy(scene.fog.color);for(const s of state.values())if(s?.tick&&s.g.visible)s.tick(t)},
