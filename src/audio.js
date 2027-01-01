@@ -1,5 +1,5 @@
-// All sounds are synthesized locally after the first gesture, except the song of
-// the third station.
+// All sounds are synthesized locally after the first gesture, except the songs of
+// the third station and of the landmarks one visits.
 import theme from '../music/montreal-vice-theme.mp3?url'
 // Two buses, so that music and noises each have their own volume.
 let ctx,main,effects,music,motor,growl,siren
@@ -27,8 +27,8 @@ function session(){
   if(audio.muted||document.hidden)hush.pause();else hush.play().catch(()=>{})
 }
 // Safari only lets a song start during a gesture: the one that wakes the sound.
-let wanted=false
-const cue=()=>{if(ctx&&wanted&&!audio.muted&&!document.hidden)song()}
+let wanted=null
+const cue=()=>{if(ctx&&wanted&&!audio.muted&&!document.hidden)song(wanted)}
 export function wake(){rouse();cue()}
 function rouse(){
   if(ctx){if(ctx.state!=='running'){session();ctx.resume().catch(()=>{})}return}
@@ -47,7 +47,7 @@ function rouse(){
 // call or a look at another app: every gesture is a chance to start again.
 if(typeof addEventListener==='function'&&typeof document!=='undefined'){
   for(const e of ['pointerup','touchend','click','keydown'])addEventListener(e,wake,{capture:true,passive:true})
-  document.addEventListener('visibilitychange',()=>{if(ctx){session();if(document.hidden)tape?.pause();else ctx.resume().catch(()=>{})}})
+  document.addEventListener('visibilitychange',()=>{if(ctx){session();if(document.hidden)halt();else ctx.resume().catch(()=>{})}})
 }
 // off, blocked or on: what the settings page tells.
 export const state=()=>audio.muted?'off':ctx?.state==='running'?'on':'blocked'
@@ -58,13 +58,15 @@ export function tune(change){
 export function toggle(){tune({muted:!audio.muted});wake();return audio.muted}
 // paused: the street is silent, but the music goes on if one asks (the menu).
 export function sound(game,paused,tuning=false){
-  wanted=game.ops.radio===3&&audio.music>0
+  // Inside a landmark, its own music takes over from the station.
+  const place=songs[game.venue]?game.venue:null
+  wanted=game.ops.radio&&audio.music>0?place||(game.ops.radio===3?'theme':null):null
   if(!ctx)return
   let now=ctx.currentTime,v=Math.abs(game.player.speed)
   main.gain.setTargetAtTime(audio.muted||document.hidden||paused&&!tuning?0:small?1.9:.6,now,.04)
   effects.gain.setTargetAtTime(paused&&now>trial?0:audio.effects**1.5*1.4,now,.04)
   music.gain.setTargetAtTime(audio.music**1.5*(game.car||tuning?1.5:.9),now,.15)
-  if(!paused||tuning)radio(game,now);else{next=0;tape?.pause()}
+  if(!paused||tuning)radio(game,now);else{next=0;halt()}
   const flying=game.ops.flying
   const rail=game.rail||0 // speed of the metro one rides
   const hz=rail?38+rail*2.6:flying?56+v*.35:43+v*1.55+v%11*3.7,on=rail||flying||game.car&&v>.1
@@ -113,28 +115,46 @@ export function fx(kind){
   })
 }
 
-// The recorded song: loaded the first time one tunes in, paused where one left it.
-let tape,asked=false
-function song(){
-  if(!tape){
+// The recorded songs: loaded the first time they are heard. The station's waits
+// where one left it; a landmark's starts over at each visit.
+const songs={theme},tapes=new Map()
+for(const [f,url] of Object.entries(import.meta.glob('../music/monuments/*.mp3',{query:'?url',import:'default',eager:true})))songs[f.split('/').pop().slice(0,-4)]=url
+function tape(id){
+  if(!tapes.has(id)){
     // The offline copy carries everything in the page itself.
-    const inside=document.getElementById('music-theme')
-    tape=new Audio(inside?URL.createObjectURL(new Blob([Uint8Array.from(atob(inside.textContent),c=>c.charCodeAt(0))],{type:'audio/mpeg'})):theme)
-    tape.loop=true
-    // A finished mix is much louder than the synthesized stations.
-    const level=ctx.createGain();level.gain.value=.4
-    ctx.createMediaElementSource(tape).connect(level);level.connect(music)
+    const inside=document.getElementById('music-'+id)
+    const el=new Audio(inside?URL.createObjectURL(new Blob([Uint8Array.from(atob(inside.textContent),c=>c.charCodeAt(0))],{type:'audio/mpeg'})):songs[id])
+    el.loop=true
+    const level=ctx.createGain();level.gain.value=0
+    ctx.createMediaElementSource(el).connect(level);level.connect(music)
+    tapes.set(id,{el,level:level.gain,asked:false,quiet:0,done:false})
   }
-  if(tape.paused&&!asked){asked=true;tape.play().catch(()=>{}).finally(()=>asked=false)}
+  return tapes.get(id)
 }
+function song(id){
+  const t=tape(id)
+  // A finished mix is much louder than the synthesized stations. Landmarks are
+  // visited on foot, where music plays lower: theirs gets a little more.
+  t.quiet=0;t.done=false;t.level.setTargetAtTime(id==='theme'?.4:.55,ctx.currentTime,id==='theme'?.15:.5)
+  if(t.el.paused&&!t.asked){t.asked=true;t.el.play().catch(()=>{}).finally(()=>t.asked=false)}
+}
+// Every other song fades out, then stops.
+function fade(id){
+  const now=ctx.currentTime
+  for(const [k,t] of tapes)if(k!==id){
+    if(!t.quiet){t.quiet=now+1.2;t.level.setTargetAtTime(0,now,.25)}
+    else if(now>t.quiet&&!t.done){t.done=true;t.el.pause();if(k!=='theme')t.el.currentTime=0}
+  }
+}
+const halt=()=>{for(const t of tapes.values())t.el.pause()}
 
 // Two local arrangements. Schedule by audio time to keep the beat between frames.
 let step=0,next=0,station=0
 function radio(game,now){
   const channel=game.ops.radio
-  if(!channel||!audio.music||audio.muted||document.hidden||ctx.state!=='running'){next=0;tape?.pause();return}
-  if(channel===3){next=0;song();return}
-  tape?.pause()
+  if(!channel||!audio.music||audio.muted||document.hidden||ctx.state!=='running'){next=0;halt();return}
+  fade(wanted)
+  if(wanted){next=0;song(wanted);return}
   if(channel!==station||next<now-.15){station=channel;step=0;next=now}
   const latin=channel===2,interval=60/(latin?104:121)/4
   while(next<now+.16){

@@ -20,6 +20,7 @@ import {el,say,tactile,update,radar,atlas,promptAt,showCity,widest,camera,mapPoi
 import {view} from './view.js'
 import {snapshot,restore,usable} from './partie.js'
 import {tour,visits} from './tournee.js'
+import {venue} from './monuments.js'
 
 // Fonts and the cover are a nicety: never hold the game up for them.
 await Promise.race([Promise.all(['500 12px "Barlow Condensed"','600 34px "Barlow Condensed"','700 12px "Barlow Condensed"','700 30px Barlow','34px "Racing Sans One"','32px Yellowtail'].map(f=>document.fonts.load(f)).concat(el('loading').firstElementChild.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,3000))])
@@ -219,7 +220,7 @@ function press(code){
   if(open){if(tab==='map'){if(code==='ArrowLeft')map.turn(-1);else if(code==='ArrowRight')map.turn(1);else if(code==='Enter')map.go()}return}
   if(code==='KeyN'){game.sky=(game.sky+1)%4;game.message(['Cycle jour et nuit','Plein jour','Fin du jour','Nuit'][game.sky]);return}
   if(code==='KeyK'){game.season=(game.season+1)%3;game.message(['Été','Automne','Hiver : ça glisse !'][game.season]);return}
-  if(code==='KeyB'){game.radio=(game.radio+1)%stations.length;game.message(game.radio?stations[game.radio]:'Sans musique');return}
+  if(code==='KeyB'){game.radio=(game.radio+1)%stations.length;game.message(game.radio?stations[game.radio]+(venue(game)?', à la sortie':''):'Sans musique');return}
   if(code==='KeyP'){photo=true;keys.clear();el('hud').hidden=true;return}
   if(code==='KeyG'){game.cycle();return}
   if(code==='KeyT'){game.jobs.toggleTaxi();return}
@@ -253,7 +254,7 @@ canvas.addEventListener('lostpointercapture',()=>drag=null)
 addEventListener('resize',()=>{if(open==='menu'||front.mapped)atlas(game)})
 
 // ——— Loop
-const speaker={get player(){return game.player},get car(){return game.riding?null:game.car},get clock(){return game.clock},get heat(){return game.heat},get inside(){return game.sheltered},get rail(){return game.metro?.ride?.v||0},ops:{flying:false,get radio(){return game.radio}}}
+const speaker={get player(){return game.player},get car(){return game.riding?null:game.car},get clock(){return game.clock},get heat(){return game.heat},get inside(){return game.sheltered},get venue(){return venue(game)},get rail(){return game.metro?.ride?.v||0},ops:{flying:false,get radio(){return game.radio}}}
 let tick=0,tended=0,waiting=false
 function frame(now){
   const dt=Math.min(.08,Math.max(.001,(now-last)/1000));last=now

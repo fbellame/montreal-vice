@@ -95,5 +95,8 @@ function visitors(id,plan){
   }
   return out
 }
+// The landmark one is in, on foot; under the sphere, there is no door to go through.
+const SPHERE=36
+export const venue=game=>game.place?.hall||(!game.car&&!game.sheltered&&dist(game.player,landmark.biosphere)<SPHERE?'biosphere':null)
 // The stars of the map: two of them share a wing of the same museum.
 export const sights=list.filter(m=>!['desmarais','bouteille'].includes(m.id))

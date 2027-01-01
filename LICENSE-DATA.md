@@ -15,6 +15,6 @@ Le code, les missions et les décors originaux sont sous [MIT-0](LICENSE). Les d
 
 Les polices (Barlow, Barlow Condensed, Racing Sans One, Yellowtail) et Three.js sont installés par npm sous leurs licences respectives.
 
-La chanson de la station Vice 514, dans `music/`, a été générée par IA avec [ACE Music v1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash), à partir de paroles originales. La licence du modèle ne revendique aucun droit sur les chansons.
+La chanson de la station Vice 514 et les musiques des monuments, dans `music/`, ont été générées par IA avec [ACE Music v1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash), à partir de paroles originales. La licence du modèle ne revendique aucun droit sur les chansons.
 
 Les noms de commerces et de marques servent de repères géographiques. Ils appartiennent à leurs propriétaires, et les licences ci-dessus n'accordent aucun droit sur eux.
