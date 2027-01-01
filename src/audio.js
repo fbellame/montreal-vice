@@ -1,4 +1,6 @@
-// All sounds are synthesized locally after the first gesture.
+// All sounds are synthesized locally after the first gesture, except the song of
+// the third station.
+import theme from '../music/montreal-vice-theme.mp3?url'
 // Two buses, so that music and noises each have their own volume.
 let ctx,main,effects,music,motor,growl,siren
 const KEY='montreal-vice:son'
@@ -41,7 +43,7 @@ export function wake(){
 // call or a look at another app: every gesture is a chance to start again.
 if(typeof addEventListener==='function'&&typeof document!=='undefined'){
   for(const e of ['pointerup','touchend','click','keydown'])addEventListener(e,wake,{capture:true,passive:true})
-  document.addEventListener('visibilitychange',()=>{if(ctx){session();if(!document.hidden)ctx.resume().catch(()=>{})}})
+  document.addEventListener('visibilitychange',()=>{if(ctx){session();if(document.hidden)tape?.pause();else ctx.resume().catch(()=>{})}})
 }
 // off, blocked or on: what the settings page tells.
 export const state=()=>audio.muted?'off':ctx?.state==='running'?'on':'blocked'
@@ -57,7 +59,7 @@ export function sound(game,paused,tuning=false){
   main.gain.setTargetAtTime(audio.muted||document.hidden||paused&&!tuning?0:small?1.9:.6,now,.04)
   effects.gain.setTargetAtTime(paused&&now>trial?0:audio.effects**1.5*1.4,now,.04)
   music.gain.setTargetAtTime(audio.music**1.5*(game.car||tuning?1.5:.9),now,.15)
-  if(!paused||tuning)radio(game,now);else next=0
+  if(!paused||tuning)radio(game,now);else{next=0;tape?.pause()}
   const flying=game.ops.flying
   const rail=game.rail||0 // speed of the metro one rides
   const hz=rail?38+rail*2.6:flying?56+v*.35:43+v*1.55+v%11*3.7,on=rail||flying||game.car&&v>.1
@@ -106,11 +108,28 @@ export function fx(kind){
   })
 }
 
+// The recorded song: loaded the first time one tunes in, paused where one left it.
+let tape,asked=false
+function song(){
+  if(!tape){
+    // The offline copy carries everything in the page itself.
+    const inside=document.getElementById('music-theme')
+    tape=new Audio(inside?URL.createObjectURL(new Blob([Uint8Array.from(atob(inside.textContent),c=>c.charCodeAt(0))],{type:'audio/mpeg'})):theme)
+    tape.loop=true
+    // A finished mix is much louder than the synthesized stations.
+    const level=ctx.createGain();level.gain.value=.4
+    ctx.createMediaElementSource(tape).connect(level);level.connect(music)
+  }
+  if(tape.paused&&!asked){asked=true;tape.play().catch(()=>{}).finally(()=>asked=false)}
+}
+
 // Two local arrangements. Schedule by audio time to keep the beat between frames.
 let step=0,next=0,station=0
 function radio(game,now){
   const channel=game.ops.radio
-  if(!channel||!audio.music||audio.muted||document.hidden||ctx.state!=='running'){next=0;return}
+  if(!channel||!audio.music||audio.muted||document.hidden||ctx.state!=='running'){next=0;tape?.pause();return}
+  if(channel===3){next=0;song();return}
+  tape?.pause()
   if(channel!==station||next<now-.15){station=channel;step=0;next=now}
   const latin=channel===2,interval=60/(latin?104:121)/4
   while(next<now+.16){

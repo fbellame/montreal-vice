@@ -51,7 +51,7 @@ if(saved&&num(saved.cash)&&Array.isArray(saved.done)&&num(saved.home?.x+1e5)&&nu
   game.home={x:saved.home.x,z:saved.home.z,name:String(saved.home.name||'Planque'),set:!!saved.home.set}
   game.found=new Set((Array.isArray(saved.found)?saved.found:[]).filter(i=>treasures.some(t=>t.id===i)))
   Object.assign(game.owned,{kit:!!saved.owned?.kit,tank:!!saved.owned?.tank})
-  for(const [k,max] of [['paint',paints.length-1],['season',2],['sky',3],['radio',2],['ammo',99],['hour',23.99]])if(num(saved[k],max))game[k]=saved[k]
+  for(const [k,max] of [['paint',paints.length-1],['season',2],['sky',3],['radio',3],['ammo',99],['hour',23.99]])if(num(saved[k],max))game[k]=saved[k]
   for(const k of ['traffic','parked','peds'])if(num(saved.density?.[k],3))game.setDensity(k,saved.density[k])
   game.first.color=paints[game.paint][1]
 }else saved=null
@@ -149,7 +149,7 @@ function panel(){
   box.scrollTop=was
 }
 const gestures=[['Pouce gauche','Volant en char, marche à pied. À fond : courir'],['Gaz','Monte le pouce jusqu’à Turbo, ou glisse-le sur Frein, sans le lever'],['Glisser','À droite de l’écran : regarder autour'],['Coup vers le haut','Sauter, à pied'],['Coup vers le bas','S’accroupir ou se relever'],['Toucher','Un contact pour lui parler, un char tout près pour monter, un passant pour lui lancer un bagel'],['Sortir','Le char freine et tu descends'],['Conduire le métro','Une fois à bord : Gaz, puis Frein pour arrêter au quai'],['GPS','La mission la plus proche ; encore pour la suivante'],['Dépanner','Remettre le char sur la rue. À pied, « Mon char » le fait livrer'],['Carte','Fais défiler les missions, ou touche un visage ou une rue ; écarte deux doigts pour zoomer']]
-const stations=['Aucune','Radio Ruelle','La Main 88']
+const stations=['Aucune','Radio Ruelle','La Main 88','Vice 514']
 // The loudspeaker, wherever it is drawn: in the street, in the menu, on the V key.
 function speakers(){for(const b of document.querySelectorAll('[data-sound]')){b.classList.toggle('mute',audio.muted);b.setAttribute('aria-pressed',audio.muted);b.setAttribute('aria-label',audio.muted?'Remettre le son':'Couper le son')}}
 function silence(){const off=toggle();speakers();if(open==='menu'){if(tab==='options')panel()}else game.message(off?'Son coupé':'Son activé')}
@@ -196,7 +196,7 @@ function press(code){
   if(open){if(tab==='map'){if(code==='ArrowLeft')map.turn(-1);else if(code==='ArrowRight')map.turn(1);else if(code==='Enter')map.go()}return}
   if(code==='KeyN'){game.sky=(game.sky+1)%4;game.message(['Cycle jour et nuit','Plein jour','Fin du jour','Nuit'][game.sky]);return}
   if(code==='KeyK'){game.season=(game.season+1)%3;game.message(['Été','Automne','Hiver : ça glisse !'][game.season]);return}
-  if(code==='KeyB'){game.radio=(game.radio+1)%3;game.message(game.radio?stations[game.radio]:'Sans musique');return}
+  if(code==='KeyB'){game.radio=(game.radio+1)%stations.length;game.message(game.radio?stations[game.radio]:'Sans musique');return}
   if(code==='KeyP'){photo=true;keys.clear();el('hud').hidden=true;return}
   if(code==='KeyG'){game.cycle();return}
   if(code==='KeyT'){game.jobs.toggleTaxi();return}

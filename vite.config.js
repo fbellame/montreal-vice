@@ -38,7 +38,7 @@ const offline=prive=>({
   writeBundle({dir}){
     const read=file=>readFileSync(join(dir,file),'utf8')
     // Maps and models travel inside the page, compressed: a file opened from disk cannot fetch others.
-    const maps=readdirSync('quartiers').filter(id=>existsSync(join('quartiers',id,'decor.json'))).map(id=>'<script type="text/plain" id="decor-'+id+'">'+gzipSync(readFileSync(join('quartiers',id,'decor.json')),{level:9}).toString('base64')+'</script>').concat(readdirSync('src/jeu/art').filter(f=>/\.(bin|webp)$/.test(f)).map(f=>'<script type="text/plain" id="art-'+f.replace(/\..*/,'')+'">'+readFileSync(join('src/jeu/art',f)).toString('base64')+'</script>')).join('\n')
+    const maps=readdirSync('quartiers').filter(id=>existsSync(join('quartiers',id,'decor.json'))).map(id=>'<script type="text/plain" id="decor-'+id+'">'+gzipSync(readFileSync(join('quartiers',id,'decor.json')),{level:9}).toString('base64')+'</script>').concat(readdirSync('src/jeu/art').filter(f=>/\.(bin|webp)$/.test(f)).map(f=>'<script type="text/plain" id="art-'+f.replace(/\..*/,'')+'">'+readFileSync(join('src/jeu/art',f)).toString('base64')+'</script>'),prive?[]:'<script type="text/plain" id="music-theme">'+readFileSync('music/montreal-vice-theme.mp3').toString('base64')+'</script>').join('\n')
     const html=read('index.html')
       .replace(/(<img src=")([^"]+\.webp)"/,(_,tag,file)=>tag+'data:image/webp;base64,'+readFileSync(join(dir,file)).toString('base64')+'"')
       .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/,(_,file)=>'<style>'+read(file)+'</style>')
