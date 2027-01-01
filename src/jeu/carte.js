@@ -13,6 +13,7 @@ export function stops(g,picked=null){
   if(own)list.push({kind:'point',id:'point',who:'Ton point',title:own.name||'Ruelle',sub:away(own),place:own})
   list.push(...j.todo(p).map(mission))
   list.push({kind:'home',id:'home',who:'Ta planque',title:g.home.name,sub:away(g.home)+' · repos, santé, char et bagels refaits',place:g.home})
+  list.push({kind:'visit',id:'visit',who:'À pied',title:'Visiter les monuments',sub:'Six lieux où entrer, l’un après l’autre. Tu reviens ensuite où tu étais.'})
   list.push({kind:'taxi',id:'taxi',who:'Quand tu veux',title:'Taxi',sub:'Va chercher un client, dépose-le à temps. Chaque course de suite paie plus.'})
   list.push(...j.available.filter(m=>j.done.includes(m.id)).sort((a,b)=>dist(a.place,p)-dist(b.place,p)).map(mission))
   const shut=j.all.filter(m=>!j.open(m))

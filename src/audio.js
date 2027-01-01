@@ -26,7 +26,11 @@ function session(){
   }
   if(audio.muted||document.hidden)hush.pause();else hush.play().catch(()=>{})
 }
-export function wake(){
+// Safari only lets a song start during a gesture: the one that wakes the sound.
+let wanted=false
+const cue=()=>{if(ctx&&wanted&&!audio.muted&&!document.hidden)song()}
+export function wake(){rouse();cue()}
+function rouse(){
   if(ctx){if(ctx.state!=='running'){session();ctx.resume().catch(()=>{})}return}
   const Context=window.AudioContext||window.webkitAudioContext
   if(!Context)return
@@ -54,6 +58,7 @@ export function tune(change){
 export function toggle(){tune({muted:!audio.muted});wake();return audio.muted}
 // paused: the street is silent, but the music goes on if one asks (the menu).
 export function sound(game,paused,tuning=false){
+  wanted=game.ops.radio===3&&audio.music>0
   if(!ctx)return
   let now=ctx.currentTime,v=Math.abs(game.player.speed)
   main.gain.setTargetAtTime(audio.muted||document.hidden||paused&&!tuning?0:small?1.9:.6,now,.04)

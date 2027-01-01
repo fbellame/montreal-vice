@@ -21,7 +21,7 @@ export function choices(home,start){
   for(const c of [{title:home.set?'Ta planque':'',...home},{title:'Le départ habituel',...start},...departures])if(!list.some(o=>dist(o,c)<30))list.push(c)
   return list
 }
-export function title({game,start,saved,left,resume,prive,play,draw,note,add}){
+export function title({game,start,saved,left,resume,visit,prive,play,draw,note,add}){
   const root=el('title'),veil=el('veil'),list=choices(game.home,start)
   let at=0,arriving=0,leaving=0,hover=null,astray=!!left // behind the menu: where one left off, not the hideout
   const self={mapped:false,play}
@@ -75,7 +75,7 @@ export function title({game,start,saved,left,resume,prive,play,draw,note,add}){
   let slide=null
   root.addEventListener('pointerdown',e=>{slide=e.clientX})
   root.addEventListener('pointerup',e=>{const d=slide===null?0:e.clientX-slide;slide=null;if(root.dataset.stage==='spot'&&Math.abs(d)>50)turn(d<0?1:-1)})
-  el('resume').onclick=resume;el('depart').onclick=()=>{say();stage('spot');if(astray)go(list[at])};el('before').onclick=()=>turn(-1);el('after').onclick=()=>turn(1)
+  el('resume').onclick=resume;el('visit').onclick=visit;el('depart').onclick=()=>{say();stage('spot');if(astray)go(list[at])};el('before').onclick=()=>turn(-1);el('after').onclick=()=>turn(1)
   // A phone hands over the file itself; the page then starts again with the pack in.
   el('add-note').textContent=note;el('add-pack').onclick=()=>el('pack-file').click()
   el('pack-file').onchange=async e=>{

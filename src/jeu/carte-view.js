@@ -4,7 +4,7 @@ import {dist} from './game.js'
 import {stops} from './carte.js'
 import {atlas,camera,el,face,frame,mapPoint,points,stands,showCity,widest} from './hud.js'
 
-export function carte({game,close,dev}){
+export function carte({game,close,visit,dev}){
   let list=[],at=0,picked=null,goal=null
   const stop=()=>list[at]
   // Only what is offered is lit, with the way that leads there.
@@ -18,6 +18,7 @@ export function carte({game,close,dev}){
     const one=list.length<2;el('card-before').hidden=el('card-after').hidden=one
     const acts=[],on=game.destination&&s.place&&dist(game.destination,s.place)<2
     if(s.kind==='mission'||s.kind==='point'||s.kind==='home')acts.push(['Y aller',go,'main'])
+    if(s.kind==='visit')acts.push(['Commencer la visite',visit,'main'])
     if(s.kind==='taxi')acts.push([game.car&&!game.riding?'Commencer':'Il te faut un char',go,'main'])
     if(on)acts.push(['Éteindre le GPS',()=>{game.setDestination(null);picked=null;open(false)}])
     if(s.kind==='point')acts.push(['En faire ma planque',()=>{game.setHome(s.place);game.message('Nouvelle planque : '+game.home.name,'win');picked=null;game.setDestination(null);open(false)}])

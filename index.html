@@ -37,6 +37,10 @@ setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération g
     <div class="line"><span id="kind"></span><span id="clock"></span></div>
     <strong id="objective"></strong>
     <p id="detail"></p>
+    <div id="tour" hidden>
+      <small id="tour-count"></small><strong id="tour-name"></strong><p id="tour-note"></p>
+      <button id="tour-next"><kbd>J</kbd><span></span></button><button id="tour-end">Finir la visite</button>
+    </div>
   </section>
   <section id="status">
     <div id="cash">0 $</div>
@@ -66,6 +70,7 @@ setTimeout(()=>say('C’est anormalement long. Vérifie que l’accélération g
   <nav id="first">
     <button id="resume"></button>
     <button id="depart">Choisir mon départ</button>
+    <button id="visit">Visiter les monuments</button>
     <button id="add-pack">Ajouter mon pack<small id="add-note"></small></button>
     <input id="pack-file" type="file" accept=".json,application/json" hidden>
   </nav>

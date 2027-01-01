@@ -19,6 +19,7 @@ import {touch} from './touch-view.js'
 import {el,say,tactile,update,radar,atlas,promptAt,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
 import {view} from './view.js'
 import {snapshot,restore,usable} from './partie.js'
+import {tour,visits} from './tournee.js'
 
 // Fonts and the cover are a nicety: never hold the game up for them.
 await Promise.race([Promise.all(['500 12px "Barlow Condensed"','600 34px "Barlow Condensed"','700 12px "Barlow Condensed"','700 30px Barlow','34px "Racing Sans One"','32px Yellowtail'].map(f=>document.fonts.load(f)).concat(el('loading').firstElementChild.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,3000))])
@@ -52,13 +53,16 @@ if(saved&&num(saved.cash)&&Array.isArray(saved.done)&&num(saved.home?.x+1e5)&&nu
   game.found=new Set((Array.isArray(saved.found)?saved.found:[]).filter(i=>treasures.some(t=>t.id===i)))
   Object.assign(game.owned,{kit:!!saved.owned?.kit,tank:!!saved.owned?.tank})
   for(const [k,max] of [['paint',paints.length-1],['season',2],['sky',3],['radio',3],['ammo',99],['hour',23.99]])if(num(saved[k],max))game[k]=saved[k]
+  // Games from before Vice 514 kept the old default: they tune in to it once.
+  if(!saved.vice514&&game.radio)game.radio=3
   for(const k of ['traffic','parked','peds'])if(num(saved.density?.[k],3))game.setDensity(k,saved.density[k])
   game.first.color=paints[game.paint][1]
 }else saved=null
 let written=''
+const visit=tour(game)
 function save(){
   if(open==='title')return
-  const {cash,home,owned,paint,season,sky,radio,ammo,hour,density}=game,data=JSON.stringify({density,cash,home,owned,paint,season,sky,radio,ammo,hour:Math.round(hour*100)/100,suivi:game.destination?.mission?.id,done:game.jobs.done,memory:game.memory,found:[...game.found],ou:snapshot(game)})
+  const {cash,home,owned,paint,season,sky,radio,ammo,hour,density}=game,data=JSON.stringify({vice514:true,density,cash,home,owned,paint,season,sky,radio,ammo,hour:Math.round(hour*100)/100,suivi:game.destination?.mission?.id,done:game.jobs.done,memory:game.memory,found:[...game.found],ou:visit.on?visit.before:snapshot(game)})
   if(data!==written)try{localStorage.setItem(KEY,data);written=data}catch{}
 }
 setInterval(save,2500);addEventListener('pagehide',save)
@@ -75,7 +79,7 @@ const front=title({game,draw,start,saved,left:saved&&left,resume:()=>{
   if(saved&&left){const m=game.destination?.mission;restore(game,left);if(m&&!game.jobs.active)game.follow(m)}
   front.play()
   if(saved&&left)game.message(game.jobs.active?'On reprend : '+game.jobs.active.name:'On reprend où tu étais')
-},prive,note,add:async file=>{
+},visit:()=>{front.play();visitFrom(saved&&left||undefined)},prive,note,add:async file=>{
   const {id}=await add(file);turn(id,true);try{sessionStorage.setItem(FRESH,id)}catch{}
   location.reload()
 },play:()=>{
@@ -85,6 +89,25 @@ const front=title({game,draw,start,saved,left:saved&&left,resume:()=>{
   if(location.hash!=='#nue')game.message('Bienvenue à Montréal')
 }})
 const play=front.play
+
+// ——— The tour of the landmarks
+function arrive(){const v=visit.here;look=0;keys.clear();game.message(v.note);guide()}
+function visitFrom(before){if(visit.start(before))arrive();else game.message('Finis d’abord ce que tu as commencé','warn')}
+function visitNext(){if(!visit.on)return;if(!visit.next)leaveTour();else if(visit.go())arrive();else game.message('Sème la police avant de continuer','warn')}
+async function leaveTour(){
+  const b=visit.before;if(!visit.on)return
+  if(game.heat)game.clearHeat()
+  game.begin(b);await settle(b);if(!visit.on)return // the streets first, then what stood in them
+  visit.end();restore(game,b);draw.warm();last=performance.now();look=0;keys.clear();guide();game.message('De retour où tu étais')
+}
+let guided=null
+function guide(){
+  const now=visit.on?visit.at:-1;if(now===guided)return
+  guided=now;el('tour').hidden=!visit.on;document.body.classList.toggle('touring',visit.on);if(!visit.on)return
+  el('tour-count').textContent='Visite '+(visit.at+1)+' sur '+visits.length;el('tour-name').textContent=visit.here.name;el('tour-note').textContent=visit.here.note
+  el('tour-next').querySelector('span').textContent=visit.next?'Suivant : '+visit.next.short:'Fin de la visite';el('tour-end').hidden=!visit.next
+}
+el('tour-next').onclick=()=>{visitNext();el('tour-next').blur()};el('tour-end').onclick=()=>{leaveTour();el('tour-end').blur()}
 
 onFail(p=>game.message('Pack « '+p.nom+' » désactivé : il est en panne','warn'))
 
@@ -161,7 +184,7 @@ function toggleMenu(){
   if(open){tab='map';mapped=false;panel()}
   else{game.showcase=false;game.preview=null;map.halt();refreshPath();document.activeElement?.blur()}
 }
-const map=carte({game,close:()=>{if(open==='menu')toggleMenu()},dev:import.meta.env.DEV})
+const map=carte({game,visit:()=>{toggleMenu();visitFrom()},close:()=>{if(open==='menu')toggleMenu()},dev:import.meta.env.DEV})
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;panel();el('panel').scrollTop=0}
 el('continue').onclick=el('radar-button').onclick=toggleMenu
 const zoom=(k,e)=>{map.halt();const b=e&&mapPoint(e);camera.s=Math.max(widest(),Math.min(5,camera.s*k));if(b){const c=mapPoint(e);camera.x+=b.x-c.x;camera.z+=b.z-c.z}atlas(game)}
@@ -202,6 +225,7 @@ function press(code){
   if(code==='KeyT'){game.jobs.toggleTaxi();return}
   if(code==='KeyR'){game.reset();return}
   if(code==='KeyC'){game.crouch();return}
+  if(code==='KeyJ'&&visit.on){visitNext();return}
   if(code==='KeyF'){game.fire();return}
   if(code==='KeyE'){keys.clear();game.interact();return}
   if(code==='Enter'&&!el('retry').hidden&&!el('result').hidden){el('retry').click();return}
@@ -251,6 +275,7 @@ function frame(now){
     // The street lives behind the title too.
     if(open==='title'){front.tick(now);for(let n=dt;n>1e-5;n-=1/60)game.update(Math.min(n,1/60),{})}
     const heading=draw(dt,held('KeyL')?Math.PI:thumbs.on&&!open&&!photo?thumbs.look(dt):look)
+    visit.tick();guide()
     if(!open){update(game);thumbs.draw(dt);pinTarget(game,draw.project);promptAt(game,draw.project);if((tick^=1))radar(game,heading)}
   }
   else if(tab==='map')map.tick(dt)
@@ -259,5 +284,5 @@ function frame(now){
   requestAnimationFrame(frame)
 }
 el('loading').hidden=true;speakers();front.show()
-if(import.meta.env.DEV||location.hash==='#test')Object.assign(window,{game,draw,play,dist,nearestRoad,quartiers,route,packs,refused,nodes})
+if(import.meta.env.DEV||location.hash==='#test')Object.assign(window,{game,visit,draw,play,dist,nearestRoad,quartiers,route,packs,refused,nodes})
 requestAnimationFrame(frame)

@@ -16,6 +16,7 @@ Les façades, les intérieurs et la profondeur du métro, le relief de la montag
 | Maj / Espace | Turbo ou course / frein à main ou saut |
 | E | Parler, monter, descendre, prendre un BIXI, entrer dans le métro, le conduire une fois à bord |
 | F ou clic | Frapper de près, lancer un bagel de loin |
+| J | Pendant la visite des monuments : passer au suivant |
 | T | Commencer ou arrêter le taxi |
 | R | Remettre le char sur la rue ou le faire livrer |
 | V / B | Couper le son / changer ou arrêter la musique |
