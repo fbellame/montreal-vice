@@ -14,7 +14,7 @@ Les façades, les intérieurs et la profondeur du métro, le relief de la montag
 | --- | --- |
 | Flèches, ZQSD ou WASD | Conduire, marcher |
 | Maj / Espace | Turbo ou course / frein à main ou saut |
-| E | Parler, monter, descendre, prendre un BIXI, entrer dans le métro |
+| E | Parler, monter, descendre, prendre un BIXI, entrer dans le métro, le conduire une fois à bord |
 | F ou clic | Frapper de près, lancer un bagel de loin |
 | T | Commencer ou arrêter le taxi |
 | R | Remettre le char sur la rue ou le faire livrer |
@@ -50,7 +50,7 @@ Dans la console, en développement : `play()`, `game`, `draw`.
 | `src/jeu/` | Le jeu. Un fichier `x.js` contient les données et les collisions, `x-view.js` le rendu |
 | `quartiers/` | La carte, un dossier par quartier. Voir [docs/quartiers.md](docs/quartiers.md) |
 | `packs/` | Missions, décor, intérieurs, règles : un dossier par pack. Voir [docs/packs.md](docs/packs.md) |
-| `art/blender/` | Les scripts Blender des chars, arbres, personnages et du mobilier urbain. Voir plus bas |
+| `art/blender/` | Les scripts Blender des chars, arbres, personnages, du mobilier urbain et du métro. Voir plus bas |
 | `ville/` | Ce que les quartiers partagent : repère, date des données, découpage |
 | `modeles/` | Les exemples copiés par `npm run nouveau` |
 | `tools/` | Le générateur de quartiers, le contrôle des packs et leurs outils |
@@ -58,7 +58,7 @@ Dans la console, en développement : `play()`, `game`, `draw`.
 
 Unités : mètres. +x = est montréalais, −z = nord montréalais.
 
-Les modèles de `src/jeu/art/` sont générés avec Blender 5.3. Pour en refaire un, change son script (`chars`, `arbres`, `gens` ou `rue`), puis :
+Les modèles de `src/jeu/art/` sont générés avec Blender 5.3. Pour en refaire un, change son script (`chars`, `arbres`, `gens`, `rue` ou `metro`), puis :
 
 ```
 blender -b --factory-startup -P art/blender/gens.py             # src/jeu/art/gens.bin

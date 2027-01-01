@@ -71,6 +71,19 @@ export class Jobs{
     this.active=m;this.step=-1;this.time=0;this.result=null
     this.advance()
   }
+  // Taken up again from a saved game: at the start of the step one had reached.
+  // Steps of a pack may lean on those before them: such a mission starts over.
+  resume({id,etape,temps}){
+    const g=this.game,m=this.available.find(m=>m.id===id);if(!m)return
+    const n=m.steps[etape]&&m.steps.every(s=>!s.type.includes('/'))?etape:0
+    if(!n){this.begin(m);return}
+    this.stopTaxi();g.setDestination(null)
+    this.active=m;this.step=n-1;this.time=temps>0?Math.max(25,temps):0;this.result=null
+    this.advance()
+    // The one being chased is still close by.
+    const r=this.current?.type==='chase'&&this.rivals[0]
+    if(r){let d=Infinity,at=0;for(let s=0;s<r.line.total;s+=5){const e=dist(sample(r,s),g.player);if(e<d){d=e;at=s}}r.s=Math.min(at+35,r.line.total);Object.assign(r,sample(r,r.s))}
+  }
   advance(){
     const g=this.game
     if(this.step>=0)this.kinds[this.current.type].end?.(this.current,this)

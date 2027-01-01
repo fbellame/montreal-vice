@@ -13,8 +13,8 @@ async function foliage(){
   const image=await picture('feuilles'),t=new T.Texture(image)
   t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.needsUpdate=!!image;return t
 }
-const [leaves,...kits]=await Promise.all([foliage(),...['chars','arbres','gens','rue'].map(open)])
-const [chars,arbres,gens,rue]=kits,K={chars,arbres,gens,rue}
+const [leaves,...kits]=await Promise.all([foliage(),...['chars','arbres','gens','rue','metro'].map(open)])
+const [chars,arbres,gens,rue,metro]=kits,K={chars,arbres,gens,rue,metro}
 export {leaves}
 
 const linear=Uint16Array.from({length:256},(_,i)=>{const v=i/255;return Math.round((v<=.04045?v/12.92:((v+.055)/1.055)**2.4)*65535)})

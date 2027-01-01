@@ -209,13 +209,14 @@ export function mapPoint(e){const b=el('map').getBoundingClientRect();return {x:
 const controls={
   car:[['↑ ↓ ← →','Conduire'],['Maj','Turbo'],['Espace','Déraper'],['F','Bagel'],['E','Descendre'],['T','Taxi'],['G','GPS mission'],['V','Son'],['M','Carte']],
   bike:[['↑ ↓ ← →','Pédaler'],['Maj','Sprint'],['F','Bagel'],['E','Descendre'],['G','GPS mission'],['M','Carte']],
+  train:[['↑','Accélérer'],['↓','Freiner'],['E','Laisser les commandes'],['V','Son'],['M','Carte']],
   metro:[['↑ ↓ ← →','Marcher, monter à bord'],['Maj','Courir'],['C','S’accroupir'],['E','Sortir, près d’une porte'],['M','Carte']],
   place:[['↑ ↓ ← →','Marcher'],['Maj','Presser le pas'],['C','S’accroupir'],['E','Sortir, près d’une porte'],['M','Carte']],
   foot:[['↑ ↓ ← →','Marcher'],['Maj','Courir'],['Espace','Sauter'],['F','Frapper / bagel'],['E','Interagir'],['R','Mon char'],['G','GPS mission'],['V','Son'],['M','Carte']]
 }
 let mode='',chat=null
 export function update(g){
-  const p=g.player,j=g.jobs,now=g.car?g.riding?'bike':'car':g.metro?'metro':g.place?'place':'foot'
+  const p=g.player,j=g.jobs,now=g.car?g.riding?'bike':'car':g.metro?.cab?'train':g.metro?'metro':g.place?'place':'foot'
   if(now!==mode){mode=now;el('hud').dataset.mode=now==='metro'||now==='place'?'foot':now;el('help').innerHTML=controls[now].map(([k,l])=>'<span><kbd>'+k+'</kbd>'+l+'</span>').join('')}
   text('cash',g.cash.toLocaleString('fr-CA')+' $');text('street',g.street)
   const h=Math.floor(g.sky===1?11:g.sky===2?18.9:g.sky===3?23:g.hour),m=g.sky?0:Math.floor(g.hour%1*60);text('time',h+' h '+String(m).padStart(2,'0'))
@@ -223,7 +224,7 @@ export function update(g){
   show('alert',g.heat);if(g.heat)text('alert',g.caught>.4?'Arrestation dans '+Math.ceil(2.6-g.caught)+' s':g.evasion?'Hors de vue · '+Math.ceil(g.hideTime-g.evasion)+' s':'Sème la police')
   el('health').firstElementChild.style.transform='scaleX('+Math.max(0,g.health/100)+')';el('health').classList.toggle('low',g.health<35)
   text('ammo',g.ammo+(g.ammo>1?' bagels':' bagel'))
-  text('speed',Math.round(Math.abs(p.speed)*3.6));el('boost').firstElementChild.style.transform='scaleX('+g.boost+')'
+  const b=g.metro?.board;text('speed',Math.round(Math.abs(b?b.v:p.speed)*3.6));el('boost').firstElementChild.style.transform='scaleX('+g.boost+')'
   if(g.car){el('engine').firstElementChild.style.transform='scaleX('+Math.max(0,g.car.health/100)+')';el('engine').classList.toggle('low',g.car.health<35);text('model',specs[g.car.style].name)}
   const contact=j.contact
   document.body.classList.toggle('filmed',!!g.chat)
@@ -233,6 +234,8 @@ export function update(g){
   const away=metres(g.guided&&!g.sheltered&&ahead(g.path,p)?.total||far),there=g.destination?.mission&&far<15
   text('detail',say(j.active&&j.current?.foot&&g.car&&far<30?'Arrête-toi et descends avec E : la suite se fait à pied':j.active?(goal?away:''):j.text?j.text+(goal?' · '+away:''):(goal?there?g.heat?'Sème la police avant de lui parler':'Arrête-toi et appuie sur E':away+(g.destination?.mission?' · '+goal.name:contact&&!g.destination?' · '+contact.place.name+' · G : m’y guider':''):'Explore les ruelles')))
   const left=j.taxi?.rider?j.taxi.time:j.time;text('clock',left>0?Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'):'');el('clock').classList.toggle('low',left<15)
+  el('detail').classList.toggle('brake',b?.tip==='Freine !')
+  if(b){text('kind',b.line.name+' · '+b.to);text('objective',b.next);text('detail',b.tip);text('model','Métro')}
   const a=g.action,over=j.result&&g.clock<j.resultUntil&&!j.active;show('prompt',a&&!a.quiet&&!(over&&a.type==='talk'));if(a)el('prompt').lastElementChild.textContent=a.label
   show('go',j.hold>0);if(j.hold>0)text('go',Math.ceil(j.hold))
   el('hit').style.opacity=Math.min(.75,g.flash)

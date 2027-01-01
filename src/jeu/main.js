@@ -18,6 +18,7 @@ import {carte} from './carte-view.js'
 import {touch} from './touch-view.js'
 import {el,say,tactile,update,radar,atlas,promptAt,showCity,widest,camera,mapPoint,pinTarget} from './hud.js'
 import {view} from './view.js'
+import {snapshot,restore,usable} from './partie.js'
 
 // Fonts and the cover are a nicety: never hold the game up for them.
 await Promise.race([Promise.all(['500 12px "Barlow Condensed"','600 34px "Barlow Condensed"','700 12px "Barlow Condensed"','700 30px Barlow','34px "Racing Sans One"','32px Yellowtail'].map(f=>document.fonts.load(f)).concat(el('loading').firstElementChild.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,3000))])
@@ -35,7 +36,8 @@ try{
 const num=(v,max=1e9)=>Number.isFinite(v)&&v>=0&&v<=max
 const asleep=q=>{until=performance.now()+4000;el('toast').textContent='Chargement impossible : '+q.nom+'. Nouvel essai…';el('toast').className='warn';el('toast').hidden=false}
 async function settle(p){while(!ready(p)){tend(p,asleep,150);work(40);await new Promise(r=>setTimeout(r))}}
-await settle(num(saved?.home?.x+1e5)&&num(saved?.home?.z+1e5)?saved.home:start)
+const left=usable(saved?.ou) // where the last game stopped
+await settle(left||num(saved?.home?.x+1e5)&&num(saved?.home?.z+1e5)?left||saved.home:start)
 const game=new Game((text,kind)=>{
   if(open==='title')return
   fx(kind);if(!text)return
@@ -56,18 +58,24 @@ if(saved&&num(saved.cash)&&Array.isArray(saved.done)&&num(saved.home?.x+1e5)&&nu
 let written=''
 function save(){
   if(open==='title')return
-  const {cash,home,owned,paint,season,sky,radio,ammo,hour,density}=game,data=JSON.stringify({density,cash,home,owned,paint,season,sky,radio,ammo,hour:Math.round(hour*100)/100,suivi:game.destination?.mission?.id,done:game.jobs.done,memory:game.memory,found:[...game.found]})
+  const {cash,home,owned,paint,season,sky,radio,ammo,hour,density}=game,data=JSON.stringify({density,cash,home,owned,paint,season,sky,radio,ammo,hour:Math.round(hour*100)/100,suivi:game.destination?.mission?.id,done:game.jobs.done,memory:game.memory,found:[...game.found],ou:snapshot(game)})
   if(data!==written)try{localStorage.setItem(KEY,data);written=data}catch{}
 }
 setInterval(save,2500);addEventListener('pagehide',save)
-if(saved)game.begin(game.home)
+// A phone may drop a hidden page without another word.
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
+if(saved)game.begin(left||game.home)
 if(saved?.suivi)game.follow(game.jobs.available.find(m=>m.id===saved.suivi)||null)
 const draw=view(game),canvas=document.querySelector('body>canvas')
 
 // ——— Title screen
 const broken=mine.map(m=>refused.find(r=>r.id===m.id&&r.why!=='coupé')).find(Boolean),there=mine.filter(m=>packs.some(p=>p.added&&p.id===m.id&&!p.failed))
 const note=broken?broken.nom+' ne marche pas : '+broken.why:there.length?there.map(m=>'✓ '+m.nom).join(' · '):'N’ajoute que des packs de confiance'
-const front=title({game,draw,start,saved,prive,note,add:async file=>{
+const front=title({game,draw,start,saved,left:saved&&left,resume:()=>{
+  if(saved&&left){const m=game.destination?.mission;restore(game,left);if(m&&!game.jobs.active)game.follow(m)}
+  front.play()
+  if(saved&&left)game.message(game.jobs.active?'On reprend : '+game.jobs.active.name:'On reprend où tu étais')
+},prive,note,add:async file=>{
   const {id}=await add(file);turn(id,true);try{sessionStorage.setItem(FRESH,id)}catch{}
   location.reload()
 },play:()=>{
@@ -135,12 +143,12 @@ function panel(){
     for(const r of refused)box.append(row(r.nom,r.why==='coupé'?'Coupé':'Ne marche pas : '+r.why,...(r.id.includes('/')?[]:[flip(r.id,r.why==='coupé'),...drop(r.id)])))
     const s=document.createElement('small');s.textContent='Données : © les contributeurs d’OpenStreetMap (ODbL) · Ville de Montréal, arbres publics et limites des quartiers (CC BY 4.0). Contacts et missions fictifs.';box.append(s)
   }else{
-    const d=document.createElement('dl');for(const [k,v] of tactile()?gestures:[['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['G','GPS vers la mission la plus proche ; encore G pour la suivante'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Musique : l’autre station, ou aucune'],['V','Couper ou remettre le son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}
+    const d=document.createElement('dl');for(const [k,v] of tactile()?gestures:[['↑ ↓ ← →','Flèches, ZQSD ou WASD'],['Maj','Turbo ou course'],['Espace','Frein à main, saut à pied'],['E','Interagir, monter, descendre ; à bord du métro, conduire'],['F','Frapper de près, lancer un bagel de loin (ou clic)'],['T','Taxi'],['G','GPS vers la mission la plus proche ; encore G pour la suivante'],['R','Remettre le char sur la rue, ou le faire livrer'],['C','S’accroupir'],['L','Regarder derrière'],['K','Changer de saison'],['N','Changer de lumière'],['B','Musique : l’autre station, ou aucune'],['V','Couper ou remettre le son'],['P','Mode photo'],['M','Carte']]){const t=document.createElement('dt'),x=document.createElement('dd');t.textContent=k;x.textContent=v;d.append(t,x)}
     box.append(d);if(tactile())box.append(row('Mode photo','Touche l’image pour en sortir',(b=>{b.onclick=()=>{toggleMenu();press('KeyP')};return b})(button('Ouvrir',()=>{}))))
   }
   box.scrollTop=was
 }
-const gestures=[['Pouce gauche','Volant en char, marche à pied. À fond : courir'],['Gaz','Monte le pouce jusqu’à Turbo, ou glisse-le sur Frein, sans le lever'],['Glisser','À droite de l’écran : regarder autour'],['Coup vers le haut','Sauter, à pied'],['Coup vers le bas','S’accroupir ou se relever'],['Toucher','Un contact pour lui parler, un char tout près pour monter, un passant pour lui lancer un bagel'],['Sortir','Le char freine et tu descends'],['GPS','La mission la plus proche ; encore pour la suivante'],['Dépanner','Remettre le char sur la rue. À pied, « Mon char » le fait livrer'],['Carte','Fais défiler les missions, ou touche un visage ou une rue ; écarte deux doigts pour zoomer']]
+const gestures=[['Pouce gauche','Volant en char, marche à pied. À fond : courir'],['Gaz','Monte le pouce jusqu’à Turbo, ou glisse-le sur Frein, sans le lever'],['Glisser','À droite de l’écran : regarder autour'],['Coup vers le haut','Sauter, à pied'],['Coup vers le bas','S’accroupir ou se relever'],['Toucher','Un contact pour lui parler, un char tout près pour monter, un passant pour lui lancer un bagel'],['Sortir','Le char freine et tu descends'],['Conduire le métro','Une fois à bord : Gaz, puis Frein pour arrêter au quai'],['GPS','La mission la plus proche ; encore pour la suivante'],['Dépanner','Remettre le char sur la rue. À pied, « Mon char » le fait livrer'],['Carte','Fais défiler les missions, ou touche un visage ou une rue ; écarte deux doigts pour zoomer']]
 const stations=['Aucune','Radio Ruelle','La Main 88']
 // The loudspeaker, wherever it is drawn: in the street, in the menu, on the V key.
 function speakers(){for(const b of document.querySelectorAll('[data-sound]')){b.classList.toggle('mute',audio.muted);b.setAttribute('aria-pressed',audio.muted);b.setAttribute('aria-label',audio.muted?'Remettre le son':'Couper le son')}}
@@ -197,7 +205,7 @@ function press(code){
   if(code==='KeyF'){game.fire();return}
   if(code==='KeyE'){keys.clear();game.interact();return}
   if(code==='Enter'&&!el('retry').hidden&&!el('result').hidden){el('retry').click();return}
-  if(code==='Space'&&!game.car){game.jump();return}
+  if(code==='Space'&&!game.car&&!game.metro?.cab){game.jump();return}
   keys.add(code)
 }
 addEventListener('keydown',e=>{

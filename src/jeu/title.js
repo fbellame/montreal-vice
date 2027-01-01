@@ -21,14 +21,14 @@ export function choices(home,start){
   for(const c of [{title:home.set?'Ta planque':'',...home},{title:'Le départ habituel',...start},...departures])if(!list.some(o=>dist(o,c)<30))list.push(c)
   return list
 }
-export function title({game,start,saved,prive,play,draw,note,add}){
+export function title({game,start,saved,left,resume,prive,play,draw,note,add}){
   const root=el('title'),veil=el('veil'),list=choices(game.home,start)
-  let at=0,arriving=0,leaving=0,hover=null
+  let at=0,arriving=0,leaving=0,hover=null,astray=!!left // behind the menu: where one left off, not the hideout
   const self={mapped:false,play}
   const stage=s=>{root.dataset.stage=s;(s==='menu'?el('resume'):el('leave')).focus({preventScroll:true})}
   const say=()=>{const c=list[at];el('spot-zone').textContent=quartierAt(c).nom;el('spot-name').textContent=c.title||c.name;el('spot-corner').textContent=c.title?c.name:''}
   // Cut to black, move the car, and lift the curtain once the street stands.
-  function go(c){veil.classList.add('on');clearTimeout(leaving);leaving=setTimeout(()=>{game.begin(c);arriving=performance.now()},210)}
+  function go(c){astray=false;veil.classList.add('on');clearTimeout(leaving);leaving=setTimeout(()=>{game.begin(c);arriving=performance.now()},210)}
   const turn=n=>{at=(at+n+list.length)%list.length;say();go(list[at])}
   function back(){
     if(self.mapped){self.mapped=false;el('menu').hidden=true;el('menu').classList.remove('pick');el('here').hidden=true;el('leave').focus({preventScroll:true});return}
@@ -39,7 +39,7 @@ export function title({game,start,saved,prive,play,draw,note,add}){
     el('legend').textContent=(tactile()?'Touche':'Clique sur')+' ton coin de rue'
   }
   function leave(){
-    const c=list[at],away=!!arriving||veil.classList.contains('on')
+    const c=list[at],away=astray||!!arriving||veil.classList.contains('on')
     clearTimeout(leaving);if(away)game.begin(c)
     if(at)game.setHome(c,c.name)
     veil.classList.remove('on');arriving=0;play()
@@ -68,13 +68,14 @@ export function title({game,start,saved,prive,play,draw,note,add}){
   self.show=()=>{
     game.showcase=true;root.hidden=false;el('prive').hidden=!prive
     const n=game.jobs.done.length;el('resume').textContent=saved?'Continuer':'Jouer'
-    const s=document.createElement('small');s.textContent=game.home.name+(saved?' · '+game.cash.toLocaleString('fr-CA')+' $'+(n?' · '+n+(n>1?' missions réussies':' mission réussie'):''):'');el('resume').append(s)
+    const s=document.createElement('small');const m=left?.mission&&game.jobs.all.find(m=>m.id===left.mission.id)
+    s.textContent=(left?.rue||game.home.name)+(m?' · '+m.name:'')+(saved?' · '+game.cash.toLocaleString('fr-CA')+' $'+(n?' · '+n+(n>1?' missions réussies':' mission réussie'):''):'');el('resume').append(s)
     stage('menu')
   }
   let slide=null
   root.addEventListener('pointerdown',e=>{slide=e.clientX})
   root.addEventListener('pointerup',e=>{const d=slide===null?0:e.clientX-slide;slide=null;if(root.dataset.stage==='spot'&&Math.abs(d)>50)turn(d<0?1:-1)})
-  el('resume').onclick=play;el('depart').onclick=()=>{say();stage('spot')};el('before').onclick=()=>turn(-1);el('after').onclick=()=>turn(1)
+  el('resume').onclick=resume;el('depart').onclick=()=>{say();stage('spot');if(astray)go(list[at])};el('before').onclick=()=>turn(-1);el('after').onclick=()=>turn(1)
   // A phone hands over the file itself; the page then starts again with the pack in.
   el('add-note').textContent=note;el('add-pack').onclick=()=>el('pack-file').click()
   el('pack-file').onchange=async e=>{

@@ -3,8 +3,9 @@ import chars from './art/chars.bin?url'
 import arbres from './art/arbres.bin?url'
 import gens from './art/gens.bin?url'
 import rue from './art/rue.bin?url'
+import metro from './art/metro.bin?url'
 import feuilles from './art/feuilles.webp?url'
-const urls={chars,arbres,gens,rue,feuilles}
+const urls={chars,arbres,gens,rue,metro,feuilles}
 export async function bytes(name){
   // The offline copy carries everything in the page itself.
   const inside=document.getElementById('art-'+name)

@@ -253,7 +253,7 @@ for(const [n,line] of lines.entries()){
       line.legs.push({dir,from:p[i-1].s,d,top,T:d/top+top/ACC,stop,stay:false},{dir,from:p[i].s,stop,T:stop<0?TURN:STAY,stay:true})
     }
   }
-  line.period=line.legs.reduce((t,l)=>t+l.T,0);line.trains=Math.floor(line.period/line.headway)
+  line.period=line.legs.reduce((t,l)=>(l.at=t)+l.T,0);line.trains=Math.floor(line.period/line.headway)
 }
 export const PERIOD=Math.max(...lines.map(l=>l.period))
 // Trains are numbered across all lines.
@@ -269,6 +269,13 @@ export function train(id,clock){
 }
 const COUNT=lines.reduce((n,l)=>n+l.trains,0)
 export const trains=clock=>Array.from({length:COUNT},(_,i)=>train(i,clock))
+// How long after leaving a train on schedule is d metres into a leg.
+function into(l,d){
+  const near=l.top*l.top/ACC/2;d=clamp(d,0,l.d)
+  return d<near?Math.sqrt(2*d/ACC):d>l.d-near?l.T-Math.sqrt(2*(l.d-d)/ACC):d/l.top+l.top/ACC/2
+}
+// At the controls: a bit livelier than the service.
+const GAS=2.2,BRAKE=3.2,NEAR=8,SHUT=STAY-2.7
 // Distance from a point along the train to the middle of the nearest door.
 const doorOff=(u,{cars})=>{const c=((u+cars*CAR/2)%CAR+CAR)%CAR-CAR/2;return Math.abs(u)>cars*CAR/2?u-Math.sign(u)*(cars*CAR/2-CAR/2+DOORS[2]):DOORS.map(d=>c-d).reduce((a,b)=>Math.abs(a)<Math.abs(b)?a:b)}
 const toDoor=(u,line)=>Math.abs(doorOff(u,line))
@@ -293,6 +300,9 @@ const someone=(r,extra)=>{const pick=a=>a[Math.floor(r()*a.length)];return {id:s
 export class Metro{
   constructor(way,game){
     this.game=game;this.station=way.st;this.aboard=null;this.u=this.w=0
+    // The train one drives. Its line keeps time with it: `late` is how far each
+    // line, and `own` that train, run ahead of the timetable, in seconds.
+    this.cab=null;this.own=null;this.late=new Map(lines.map(l=>[l,0]))
     this.trains=trains(game.clock);this.crowd=[];this.riders=[]
     // Those who wait keep to their station's frame (u, v, turn).
     for(const st of stations){
@@ -307,7 +317,9 @@ export class Metro{
       for(let i=0;i<16;i++){
         // Standing against the doors, clear of the middle of the car.
         const car=Math.floor(r()*cars),side=r()<.5?-1:1
-        this.riders.push(someone(r,{train:id,u:(car-(cars-1)/2)*CAR+DOORS[Math.floor(r()*3)]+(r()<.5?-.95:.95),w:side*.82,turn:-side*Math.PI/2+(r()-.5)*.7}))
+        // Nor behind the partition of a cab.
+        let u=(car-(cars-1)/2)*CAR+DOORS[Math.floor(r()*3)]+(r()<.5?-.95:.95);if(Math.abs(u)>cars*CAR/2-2.6)u-=Math.sign(u)*1.9
+        this.riders.push(someone(r,{train:id,u,w:side*.82,turn:-side*Math.PI/2+(r()-.5)*.7}))
       }
     }
   }
@@ -352,8 +364,81 @@ export class Metro{
     if(t.dir*w>0&&t.open>.6&&room<OPEN-R)return Math.abs(w)<1.6
     return Math.abs(w)<=(room<DOOR+.2?WALL-R:.42)
   }
+  // ——— At the controls
+  take(){
+    const t=this.ride;if(!t||this.cab)return
+    this.own={id:t.id,line:t.line,late:this.ahead(t)}
+    this.cab={id:t.id,line:t.line,leg:t.stay?t.leg-1:t.leg,s:t.s,v:t.v,phase:!t.stay?'run':t.stop<0?'turn':'doors',t:t.stay?t.line.legs[t.leg].T-t.left:0}
+    this.game.stance='stand';this.game.message('À toi les commandes !','gate')
+  }
+  release(){
+    const c=this.cab;if(!c||c.phase==='dock')return
+    // Already past the middle of a station: on to the next one.
+    if(c.phase==='run'&&this.rest<0)this.onward()
+    this.keep();this.trains=this.running();this.cab=null
+    this.u=this.ride.dir*(c.line.cars*CAR/2-3.1);this.w=0;this.game.walker.speed=0
+    this.game.message('Le conducteur reprend les commandes')
+  }
+  ahead(t){return this.own?.id===t.id?this.own.late:this.late.get(t.line)}
+  get goal(){const c=this.cab;return c.line.legs[c.leg+1]}
+  // Metres left to where the train should stop.
+  get rest(){const c=this.cab;return (this.goal.from-c.s)*this.goal.dir}
+  // What the driver reads: the next stop, how far, and when to brake.
+  get board(){
+    const c=this.cab;if(!c)return null
+    const st=stations[this.goal.stop],left=Math.max(0,this.rest),run=c.phase==='run'
+    return {line:c.line,to:c.line.ends[this.goal.dir],next:st?.name||'Demi-tour',left,v:c.v,
+      tip:c.phase==='doors'?c.t<5?'Les passagers montent':c.t<SHUT?'Accélère pour partir':'Les portes se ferment':!run?'Un instant…':st&&c.v>1&&left<c.v*c.v/BRAKE/2*1.2+10?'Freine !':Math.round(left)+' m'+(c.v<.1?' · accélère':'')}
+  }
+  onward(){const c=this.cab;c.leg=(c.leg+2)%c.line.legs.length;c.phase='run';c.t=0}
+  drive(dt,k,p){
+    const g=this.game,c=this.cab,gas=k.up||k.turbo,to=this.goal,st=stations[to.stop]
+    c.push=k.down||k.brake?-1:gas?1:0
+    if(c.phase==='run'){
+      c.v=clamp(c.v+(k.down||k.brake?-BRAKE:gas?GAS*(1-c.v/VMAX*.5):-.1)*dt,0,VMAX)
+      // Nobody runs into the end of the tunnel.
+      if(!st)c.v=Math.min(c.v,Math.sqrt(2*BRAKE*Math.max(0,this.rest)))
+      c.s+=to.dir*c.v*dt
+      const off=this.rest
+      if(!st){if(off<.3)Object.assign(c,{s:to.from,v:0,phase:'turn',t:0})}
+      else if(off<-NEAR){g.message('Oups, tu as passé '+st.name+' !','warn');this.onward()}
+      else if(!c.v&&off<=NEAR){
+        const miss=Math.abs(off),[word,pay]=miss<1?['Arrêt parfait',25]:miss<3?['Bel arrêt',15]:['Arrêt',5]
+        g.cash+=pay;g.message(word+' à '+st.name+'   +'+pay+' $','win');c.phase='dock'
+      }
+    }else if(c.phase==='dock'){
+      // Eased into place, so that the doors face their marks.
+      c.s+=(to.from-c.s)*(1-Math.exp(-dt*4));if(Math.abs(to.from-c.s)<.02)Object.assign(c,{s:to.from,phase:'doors',t:0})
+    }else{
+      c.t+=dt
+      if(c.phase==='doors'&&gas&&c.t>5&&c.t<SHUT)c.t=SHUT
+      if(c.t>=to.T||c.phase==='doors'&&gas&&c.t>=STAY-1.5){
+        this.onward();const n=stations[this.goal.stop]
+        g.message(n?'Prochaine station : '+n.name:'Fin de la ligne : demi-tour au bout du tunnel','gate')
+      }
+    }
+    this.keep();this.trains=this.running()
+    const t=this.ride,q=at(t.s+(this.u=t.dir*(t.line.cars*CAR/2-1.25)),t.dir*SIDE,t.line);this.w=0
+    Object.assign(p,{x:q.x,z:q.z,a:q.a+(t.dir<0?Math.PI:0),base:DECK+t.line.dy,speed:0})
+    this.after(dt,p)
+  }
+  // Where the timetable would have the driven train, so that the rest of the line follows.
+  keep(){
+    const c=this.cab,{line}=c,l=line.legs[c.leg],stay=line.legs[c.leg+1]
+    const due=c.phase==='run'?l.at+into(l,(c.s-l.from)*l.dir):stay.at+c.t
+    const raw=due-this.game.clock-(c.id-line.first)*line.period/line.trains
+    this.own.late=raw+Math.round((this.own.late-raw)/line.period)*line.period
+  }
+  running(){
+    const list=trains(this.game.clock);if(!this.own&&![...this.late.values()].some(v=>v))return list
+    return list.map(o=>{
+      if(this.cab?.id!==o.id)return train(o.id,this.game.clock+this.ahead(o))
+      const c=this.cab,stay=c.phase==='doors'||c.phase==='turn',{dir,stop,T}=this.goal
+      return {...o,dir,stop,stay,leg:c.leg+(stay?1:0),s:c.s,v:c.v,left:stay?T-c.t:T,open:c.phase==='doors'?clamp(Math.min(c.t-1,STAY-1.6-c.t)/1.1,0,1):0}
+    })
+  }
   step(dt,p){
-    const g=this.game,before=this.ride;this.trains=trains(g.clock)
+    const g=this.game,before=this.ride;this.trains=this.running()
     const dx=Math.sin(p.a)*p.speed*dt,dz=-Math.cos(p.a)*p.speed*dt
     if(before){
       const t=this.ride,h=at(before.s+this.u,0,t.line).a,du=dx*Math.sin(h)-dz*Math.cos(h),dw=dx*Math.cos(h)+dz*Math.sin(h)
@@ -377,6 +462,12 @@ export class Metro{
         if(!t)put(st.c+k*Math.max(off,EDGE+R+.01),q.z) // the doors close: step back
       }
     }
+    this.after(dt,p)
+  }
+  after(dt,p){
+    const g=this.game,o=this.own
+    // The other trains wait for the driven one, or hurry, but never turn back.
+    if(o){const d=o.late-this.late.get(o.line);this.late.set(o.line,this.late.get(o.line)+clamp(d*.5,-1,2)*dt);if(!this.cab&&Math.abs(d)<.01){this.late.set(o.line,o.late);this.own=null}}
     for(const t of this.trains)if(t.stop>=0&&t.stay&&t.left<2.6&&t.left+dt>=2.6){const s=stations[t.stop];if(Math.hypot(s.mid.x-p.x,s.mid.z-p.z)<130&&Math.abs(DECK+s.dy-p.base)<4)g.event('','metro')}
     this.live(dt)
   }

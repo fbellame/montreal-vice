@@ -127,6 +127,8 @@ export class Game{
   get action(){
     if(this.car?.sink||this.chat||this.fall>0||this.jobs.hold>0)return null
     const p=this.player
+    if(this.metro?.cab)return {label:'Laisser les commandes',type:'cab',quiet:true}
+    if(this.metro?.ride)return {label:'Conduire le métro',type:'cab'}
     if(this.metro){const w=this.metro.way;return w?{label:w.leave,type:'metro',way:w}:null}
     if(!this.car&&!apart(p,{base:0})){
       const side=this.place?'in':'out',reach=this.place?.9:1.5
@@ -167,6 +169,7 @@ export class Game{
     }else if(a.type==='door')this.pass(a.door,a.of)
     else if(a.type==='pack')guard(a.of.pack,a.of.run)
     else if(a.type==='metro')this.subway(a.way)
+    else if(a.type==='cab')this.metro.cab?this.metro.release():this.metro.take()
     else if(a.type==='exit')this.leave()
     else if(a.type==='car')this.enter(a.car)
     else if(a.type==='chat')this.gossip(a.ped)
@@ -263,7 +266,7 @@ export class Game{
     if(c.dead){c.dead=false;c.health=45;this.cash=Math.max(0,this.cash-120);this.message('Remorquage et réparation   −120 $','warn')}
   }
   jump(){if(!this.car&&!this.sheltered&&!this.airborne&&!this.fall){this.stance='stand';this.lift=7.4}}
-  crouch(){if(!this.car&&!this.airborne)this.stance=this.stance==='crouch'?'stand':'crouch'}
+  crouch(){if(!this.car&&!this.airborne&&!this.metro?.cab)this.stance=this.stance==='crouch'?'stand':'crouch'}
   // At something in particular (a finger on it), or whatever is ahead.
   fire(target=null,aim=null){
     if(this.fall||this.cool>0||this.chat||this.sheltered)return
@@ -520,6 +523,7 @@ export class Game{
   walk(dt,k){
     const p=this.walker
     if(this.fall>0){this.fall-=dt;p.speed=0;return}
+    if(this.metro?.cab){this.metro.drive(dt,k,p);return}
     // go: a thumb pushing towards a heading, more or less.
     const go=k.go,throttle=go?Math.min(1,go.n/.7):Number(!!k.up)-Number(!!k.down),steer=Number(!!k.right)-Number(!!k.left)
     const fast=go?go.n>.93:k.turbo&&throttle>0
