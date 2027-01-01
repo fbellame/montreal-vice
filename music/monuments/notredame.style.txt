@@ -1,3 +1,3 @@
 Sacred neo-gothic choral piece in French, very slow, D major turning from minor to luminous. Huge cathedral pipe organ with deep pedal notes, large mixed choir, pure angelic soprano soloist, soft harp glimmering like stars, distant bronze bells. Awe, mystery, looking up at a starry blue and gold vault. Starts nearly silent, grows to a radiant full-organ climax, then fades. Very long natural cathedral reverb, acoustic, no drums.
 
-Modèle : ACE Music v1 Flash, seed 21, durée demandée 130 s, description imposée au plan (--plan-caption-file).
+Modèle : ACE Music v1 Flash, seed 76, durée demandée 130 s, description imposée au plan (--plan-caption-file).
