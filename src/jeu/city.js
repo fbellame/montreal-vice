@@ -359,6 +359,17 @@ function stand(n){
   }
 }
 
+// Where the post with the street names goes: the closest spot to the middle of
+// the junction that is clear of every carriageway, building and other post.
+export function signSpot(n){
+  for(let d=3;d<26;d+=.5)for(let i=0;i<16;i++){
+    const a=Math.PI/4+i*Math.PI/8,x=n.x+Math.cos(a)*d,z=n.z+Math.sin(a)*d
+    if([...roadsNear(x,z,14)].some(r=>r.cls<5&&nearestOn(r,{x,z})<r.width/2+.7)||indoors(x,z))continue
+    if(![...posts.at(x,z)].some(o=>Math.hypot(o.x-x,o.z-z)<o.r+.4))return {x,z}
+  }
+  return null
+}
+
 // Separate a disc from walls and posts. Returns the summed push or null. Walls
 // with lo/hi only stop what stands at that height (parapets, retaining walls).
 export function pushDisc(x,z,r,y=0){

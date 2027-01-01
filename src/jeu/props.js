@@ -2,7 +2,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {shape,whole,leaves} from './modeles.js'
-import {trees,lamps,poles,heads,generator,nodes,along,busStops,monument,beyond,roads,nearestRoad,LIMIT} from './city.js'
+import {trees,lamps,poles,heads,generator,nodes,along,busStops,monument,beyond,roads,nearestRoad,signSpot,LIMIT} from './city.js'
 import {separators} from './cycling.js'
 import {roadLevel} from './levels.js'
 import './saint-denis.js' // stands its lamps before they are sorted below
@@ -188,8 +188,9 @@ export function cornerSigns(scene){
     for(const [n,g] of live)if(Math.hypot(n.x-p.x,n.z-p.z)>95){scene.remove(g);g.traverse(o=>{if(o.isMesh&&o.material!==grey)o.material.dispose()});live.delete(n)}
     for(const n of corners){
       if(live.has(n)||Math.abs(n.x-p.x)>80||Math.abs(n.z-p.z)>80)continue
-      const g=new T.Group(),named=n.links.filter(l=>l.road.cls<5&&l.road.name),w=Math.max(...named.map(l=>l.road.width))/2+1.1
-      const m=new T.Mesh(post,grey);m.position.y=1.55;g.add(m);g.position.set(n.x+w,0,n.z+w)
+      const at=signSpot(n);if(!at)continue
+      const g=new T.Group(),named=n.links.filter(l=>l.road.cls<5&&l.road.name)
+      const m=new T.Mesh(post,grey);m.position.y=1.55;g.add(m);g.position.set(at.x,0,at.z)
       const done=new Set()
       for(const l of named){
         if(done.has(l.road.name)||done.size>1)continue
